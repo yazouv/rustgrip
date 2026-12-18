@@ -20,12 +20,14 @@ The [README](../README.md) gives the overview. This page has the details, by top
 - [History and favorites](#history-and-favorites)
 - [Redis](#redis)
 - [MongoDB](#mongodb)
+- [ClickHouse](#clickhouse)
 - [Interface](#interface)
 
 ## Connections
 
 **Databases**: SQLite, MySQL, MariaDB and PostgreSQL, through [sqlx](https://github.com/launchbadge/sqlx). Redis
-(and Valkey) and MongoDB have their own sections: [Redis](#redis), [MongoDB](#mongodb).
+(and Valkey), MongoDB and ClickHouse have their own sections: [Redis](#redis), [MongoDB](#mongodb),
+[ClickHouse](#clickhouse).
 
 **TLS** (through rustls), for MySQL, MariaDB and Postgres:
 - Modes: off, if available, required, or required with a check of the certificate and the host name.
@@ -38,7 +40,7 @@ The [README](../README.md) gives the overview. This page has the details, by top
 - An optional jump host (like `ProxyJump`).
 - Host keys are trusted the first time, then checked: a changed key raises an alert, for the jump host too.
 
-**Docker detection**: running MySQL, MariaDB, Postgres, Redis and MongoDB containers are listed, and their port, user, password and
+**Docker detection**: running MySQL, MariaDB, Postgres, Redis, MongoDB and ClickHouse containers are listed, and their port, user, password and
 database are filled in from the container's environment.
 
 **Folders**: one folder per project. Drag connections from one folder to another; renaming or deleting a folder keeps
@@ -540,6 +542,25 @@ The SQL features aren't offered on MongoDB connections.
 
 **Not supported yet**: a real JavaScript shell (variables, loops, functions), a visual aggregation builder, dumps,
 import and export, sharding and cluster administration, GridFS browsing, change streams.
+
+## ClickHouse
+
+Tested with ClickHouse 25.8.
+
+**Connection**, through ClickHouse's HTTP interface: host and port (8123, or 8443 with TLS: the default port follows
+the TLS setting), user (`default` when empty), password, optional default database. The same TLS modes, CA and client
+certificates as the other databases (no "if available": a port speaks HTTP or HTTPS, not both); SSH tunnel and jump
+host, the certificate still checked against the host of the settings; Docker detection (`CLICKHOUSE_USER` /
+`_PASSWORD` / `_DB`, Bitnami's `CLICKHOUSE_ADMIN_*`). *Test* shows the server version, and the default database is
+checked when connecting.
+
+Errors say which setting to change: TLS on against the HTTP port, or off against the HTTPS one. The server's own
+errors (wrong password, unknown database) are shown as it sends them, without its version and advice paragraphs.
+
+**In the tree**: the server's databases, its own (`system`, `information_schema`) last.
+
+**Not supported yet**: the schema tree and DDL view, the SQL console, the results grid and exports. They come next,
+in that order.
 
 ## Interface
 
