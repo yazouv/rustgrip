@@ -729,9 +729,11 @@ impl MongoSession {
 
     // ---- console ----------------------------------------------------------------------------
 
-    /// Stops the console's running statement: its operations are killed on the server (found by
-    /// the console client's application name), and the statement is dropped.
+    /// Stops the console's running statement: the statement is dropped, then its operations are
+    /// killed on the server (found by the console client's application name). Dropped first: a
+    /// killed operation's "interrupted" error, coming back before, would read as a plain error.
     pub async fn cancel(&self) {
+        self.cancel.send_modify(|g| *g += 1);
         let admin = self.client.database("admin");
         let ops = admin
             .run_command(doc! { "currentOp": 1, "$ownOps": true, "appName": &self.console_app })
@@ -744,7 +746,6 @@ impl MongoSession {
                 let _ = admin.run_command(doc! { "killOp": 1, "op": opid.clone() }).await;
             }
         }
-        self.cancel.send_modify(|g| *g += 1);
     }
 
     /// Runs the console text's statements one after the other in database `db` (a `use` moves
@@ -792,9 +793,11 @@ impl MongoSession {
                 cancelled = true;
                 break;
             }
+            // Stop first: a killed statement's "interrupted" error may be ready at the same time.
             let result = tokio::select! {
-                r = self.exec(&mut db, st) => Some(r),
+                biased;
                 _ = stop.changed() => None,
+                r = self.exec(&mut db, st) => Some(r),
             };
             entry.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
             match result {
@@ -824,8 +827,9 @@ impl MongoSession {
         };
         let mut stop = self.cancel.subscribe();
         let result = tokio::select! {
-            r = page(&mut cursor, PAGE) => r,
+            biased;
             _ = stop.changed() => Err(Error::msg("Stopped: the operation was killed on the server")),
+            r = page(&mut cursor, PAGE) => r,
         };
         let (docs, more) = result?;
         if more {
