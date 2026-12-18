@@ -1042,8 +1042,42 @@ impl Remote {
         let (first_tx, first_rx) = oneshot::channel();
         let me = self.clone();
         tokio::spawn(async move {
-            let mut src = RemoteSource::new(me, &mut guard, Role::Console, &sql, true);
-            paging::drive(&mut src, &cursors, id, start, first_tx).await;
+            // A whole result is handed over once the console is free again: Stop sees nothing
+            // running and leaves the process alone. A paused one (a cursor) right away: the
+            // console stays held while its rows are read.
+            let (tx, mut rx) = oneshot::channel::<ScriptResult>();
+            let mut whole = None;
+            let mut first_tx = Some(first_tx);
+            {
+                let mut src = RemoteSource::new(me, &mut guard, Role::Console, &sql, true);
+                let drive = paging::drive(&mut src, &cursors, id, start, tx);
+                tokio::pin!(drive);
+                let mut received = false;
+                loop {
+                    tokio::select! {
+                        () = &mut drive => break,
+                        r = &mut rx, if !received => {
+                            received = true;
+                            match r {
+                                Ok(r) if r.results.iter().any(|set| set.cursor.is_some()) => {
+                                    if let Some(f) = first_tx.take() {
+                                        let _ = f.send(r);
+                                    }
+                                }
+                                Ok(r) => whole = Some(r),
+                                Err(_) => {}
+                            }
+                        }
+                    }
+                }
+                if !received {
+                    whole = rx.try_recv().ok();
+                }
+            }
+            drop(guard);
+            if let (Some(f), Some(r)) = (first_tx, whole) {
+                let _ = f.send(r);
+            }
         });
         paging::first(first_rx, start).await
     }
