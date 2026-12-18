@@ -155,8 +155,11 @@ Tests against real database servers, the project layout, CI and releases are des
 ## Roadmap
 
 Done: query cancellation, table editing, ER diagram, export / import and dumps, query history, connection folders,
-French, favorites, DDL view, SQLite table rebuilds, full Postgres dumps, TLS and client certificates, SSH agent and
-jump hosts, paging of large results, SQLite over SSH, execution plans, SQL formatting, Redis, MongoDB.
+favorites, DDL view, SQLite table rebuilds, full Postgres dumps, TLS and client certificates, SSH agent and
+jump hosts, paging of large results, SQLite over SSH, execution plans, SQL formatting, Redis, MongoDB, results grid
+tools (aggregates, record view, copy as, Excel export, paste rows), data compare with a sync script, query
+parameters and live templates, Auto / Manual transactions, Settings (accent, corners, density, size, fonts),
+French, Spanish, German and Italian.
 
 Next: ClickHouse.
 
