@@ -12,6 +12,21 @@ The [README](../README.md#development) has the commands to build, run and test t
 `cargo test` runs without any database server. Some tests also run against a real server when an environment
 variable names one; without it, they are skipped.
 
+**All of them at once, with Docker**: `docker/test-servers/compose.yaml` starts Postgres, MySQL, MariaDB, Redis,
+MongoDB and an SSH server with `sqlite3`, and `docker/test-servers/test.env` names them (throwaway servers, test
+passwords, ports on 127.0.0.1 away from the usual ones):
+
+```bash
+docker compose -f docker/test-servers/compose.yaml up -d --wait
+set -a && . docker/test-servers/test.env && set +a
+cd src-tauri && cargo test
+docker compose -f docker/test-servers/compose.yaml down
+```
+
+In PowerShell, load the variables with
+`Get-Content docker/test-servers/test.env | Where-Object { $_ -match '^[A-Z]' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }`.
+The TLS and client certificate tests below need servers set up for them, and aren't in it.
+
 | Variable                                             | Server                                                     |
 | ---------------------------------------------------- | ---------------------------------------------------------- |
 | `RUSTGRIP_TEST_PG=127.0.0.1:5432`                    | Postgres, user `postgres`                                  |
@@ -65,7 +80,7 @@ old `sqlite3`, missing or read-only files and folders, hostile paths, every valu
 SQLite, empty results' columns, scripts failing midway, console state, data editor quoting, rebuilds, exports, dumps,
 CSV import, Stop, reconnection, paging, busy timeout and WAL, query parameters. The user is in `RUSTGRIP_TEST_SQLITE_SSH_USER` (default
 `rg`), the password in `RUSTGRIP_TEST_SQLITE_SSH_PASSWORD`, and optionally a private key the server accepts in
-`RUSTGRIP_TEST_SQLITE_SSH_KEY`. Each test works in its own folder under `~/rgtest/` and removes it. A container that
+`RUSTGRIP_TEST_SQLITE_SSH_KEY`. Each test works in its own folder under `~/rgtest/` and removes it. The `sqlite-ssh` service of the compose file is one; a container that
 fits (add your public key to `/home/rg/.ssh/authorized_keys` for the key test):
 
 ```dockerfile
