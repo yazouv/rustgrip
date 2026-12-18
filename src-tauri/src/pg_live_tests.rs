@@ -6,6 +6,9 @@
 use super::{Session, Value};
 use crate::config::{ConnectionConfig, DbKind};
 
+/// The query parameter tests share the schema rustgrip_params_test: one at a time.
+static PARAMS_SCHEMA: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 pub(super) async fn open() -> Option<Session> {
     open_db("postgres").await
 }
@@ -856,6 +859,7 @@ async fn postgres_explain() {
 /// infers for each placeholder, on the console's own connection (temp tables, search_path).
 #[tokio::test]
 async fn postgres_query_parameters() {
+    let _one_at_a_time = PARAMS_SCHEMA.lock().await;
     use super::params::{BoundStatement, tests::bound};
     let Some(s) = open().await else { return };
     run(
@@ -992,6 +996,7 @@ async fn postgres_query_parameters() {
 /// prepared on the console's connection: a changed table, `DISCARD ALL`.
 #[tokio::test]
 async fn postgres_query_parameters_types_and_text_results() {
+    let _one_at_a_time = PARAMS_SCHEMA.lock().await;
     use super::params::{BoundStatement, tests::bound};
     let Some(s) = open().await else { return };
     run(
