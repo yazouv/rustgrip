@@ -13,7 +13,7 @@ The [README](../README.md#development) has the commands to build, run and test t
 variable names one; without it, they are skipped.
 
 **All of them at once, with Docker**: `docker/test-servers/compose.yaml` starts Postgres, MySQL, MariaDB, Redis,
-MongoDB and an SSH server with `sqlite3`, plus the TLS servers of the certificate tests, and
+MongoDB, ClickHouse and an SSH server with `sqlite3`, plus the TLS servers of the certificate tests, and
 `docker/test-servers/test.env` names them (throwaway servers, test passwords, ports on 127.0.0.1 away from the usual
 ones). On the first start, its `certs` service writes a throwaway CA and the server and client certificates into
 `docker/test-servers/.certs/` (git-ignored; delete it for new ones):

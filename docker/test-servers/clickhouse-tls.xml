@@ -1,0 +1,13 @@
+<!-- HTTPS on 8443 with the test CA's certificate; a client certificate is optional, but must be the CA's. -->
+<clickhouse>
+    <https_port>8443</https_port>
+    <openSSL>
+        <server>
+            <certificateFile>/tls/server.crt</certificateFile>
+            <privateKeyFile>/tls/server.key</privateKeyFile>
+            <caConfig>/tls/ca.crt</caConfig>
+            <verificationMode>relaxed</verificationMode>
+            <loadDefaultCAFile>false</loadDefaultCAFile>
+        </server>
+    </openSSL>
+</clickhouse>

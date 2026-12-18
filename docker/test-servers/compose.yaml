@@ -154,6 +154,31 @@ services:
       interval: 2s
       retries: 30
 
+  # HTTP on 8123 and HTTPS on 8443, user default / rgpass. The SSH server reaches it as
+  # clickhouse:8443 (the HTTPS through a tunnel test).
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    environment:
+      CLICKHOUSE_PASSWORD: rgpass
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes: ["./.certs:/certs:ro", "./clickhouse-tls.xml:/etc/clickhouse-server/config.d/tls.xml:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.crt /certs/server.key /tls/
+        chown -R clickhouse /tls && chmod 600 /tls/server.key
+        exec /entrypoint.sh
+    ports: ["127.0.0.1:58123:8123", "127.0.0.1:58443:8443"]
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--password", "rgpass", "-q", "SELECT 1"]
+      interval: 2s
+      retries: 60
+
   # SQLite over SSH: sshd, sh and sqlite3, user rg / rgpass.
   sqlite-ssh:
     build: sqlite-ssh
