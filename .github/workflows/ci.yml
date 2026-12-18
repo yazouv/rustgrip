@@ -99,8 +99,8 @@ jobs:
   live:
     name: Live tests (real servers)
     # The tests that only run when RUSTGRIP_TEST_* name a server, against the servers of
-    # docker/test-servers/compose.yaml (see docs/development.md). TLS / client certificate variants aren't
-    # covered: those servers need certificates set up.
+    # docker/test-servers/compose.yaml (see docs/development.md), TLS and client certificates included:
+    # the compose file makes throwaway certificates on the first start.
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
