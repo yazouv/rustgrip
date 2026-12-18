@@ -154,7 +154,7 @@ fn selects_read_keys_in_byte_order() {
     );
     assert_eq!(
         pg,
-        r#"SELECT "code", "n"::text, "addr"::text FROM "app"."t" ORDER BY "code" COLLATE "C" NULLS FIRST, "n" NULLS FIRST"#
+        r#"SELECT "code", "n"::text, "addr"::text FROM "app"."t" ORDER BY "code" COLLATE "C" NULLS FIRST, "app"."t"."n" NULLS FIRST"#
     );
     assert_eq!(hints, [Hint::Plain, Hint::Numeric, Hint::Plain]);
     // Arrays: read and ordered as their text, whatever their element type.
