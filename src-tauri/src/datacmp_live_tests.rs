@@ -7,6 +7,9 @@
 
 use super::*;
 
+/// The Postgres tests here share the schemas rustgrip_dcmp_a and rustgrip_dcmp_b: one at a time.
+static PG_SCHEMAS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn exec(s: &Session, sql: &str) {
     let r = s.execute(sql.into(), None).await;
     assert_eq!(r.error, None, "{sql}");
@@ -72,6 +75,7 @@ async fn round_trip(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_round_trip() {
+    let _one_at_a_time = PG_SCHEMAS.lock().await;
     let (Some(a), Some(b)) = (super::super::pg_live_tests::open().await, super::super::pg_live_tests::open().await)
     else {
         return;
@@ -123,6 +127,7 @@ async fn postgres_round_trip() {
 /// Numeric keys and values `Decimal` can't hold: infinities, NaN, 30 digits (Postgres 14+).
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_numeric_beyond_decimal() {
+    let _one_at_a_time = PG_SCHEMAS.lock().await;
     let Some(a) = super::super::pg_live_tests::open().await else { return };
     let a = Arc::new(a);
     let long = "123456789012345678901234567890";
@@ -156,6 +161,7 @@ async fn postgres_numeric_beyond_decimal() {
 /// Serial and identity columns: after the sync, the target's sequences are past the copied keys.
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_sequences_after_sync() {
+    let _one_at_a_time = PG_SCHEMAS.lock().await;
     let Some(a) = super::super::pg_live_tests::open().await else { return };
     let a = Arc::new(a);
     let ddl = |s: &str| {
@@ -206,6 +212,7 @@ async fn postgres_sequences_after_sync() {
 /// Keys of different kinds: Postgres `date` and `uuid` against SQLite TEXT, both ways.
 #[tokio::test(flavor = "multi_thread")]
 async fn postgres_date_and_uuid_keys_against_sqlite_text() {
+    let _one_at_a_time = PG_SCHEMAS.lock().await;
     let Some(pg) = super::super::pg_live_tests::open().await else { return };
     let pg = Arc::new(pg);
     let dir = std::env::temp_dir().join(format!("rustgrip-dcmp-live-{}", uuid::Uuid::new_v4()));

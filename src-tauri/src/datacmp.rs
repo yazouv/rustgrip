@@ -969,11 +969,14 @@ impl Plan {
         let mut exprs = Vec::new();
         let mut hints = Vec::new();
         let mut order = Vec::new();
+        let table = if t.namespace.is_empty() { q(&t.table) } else { format!("{}.{}", q(&t.namespace), q(&t.table)) };
         for (i, (name, ty)) in names.iter().zip(types).enumerate() {
             let col = q(name);
             let (expr, hint, ord) = match d {
+                // Ordered by the table's column, as a number: a bare name in ORDER BY would be
+                // the output column, `{col}::text`, so the rows would come in text order.
                 Dialect::Postgres if ty.starts_with("numeric") && !pg_array(ty) => {
-                    (format!("{col}::text"), Hint::Numeric, format!("{col} NULLS FIRST"))
+                    (format!("{col}::text"), Hint::Numeric, format!("{table}.{col} NULLS FIRST"))
                 }
                 Dialect::Postgres if pg_text_like(ty) => {
                     (col.clone(), Hint::Plain, format!("{col} COLLATE \"C\" NULLS FIRST"))
@@ -997,7 +1000,6 @@ impl Plan {
                 order.push(ord);
             }
         }
-        let table = if t.namespace.is_empty() { q(&t.table) } else { format!("{}.{}", q(&t.namespace), q(&t.table)) };
         (format!("SELECT {} FROM {table} ORDER BY {}", exprs.join(", "), order.join(", ")), hints)
     }
 
@@ -1658,8 +1660,10 @@ pub async fn apply(target_conn: &str, tgt: &Session, jobs: &[u64], o: ScriptOpti
                     Some(_) if e.ends_with("compare again.") => Error::msg(e),
                     Some(i) => Error::msg(format!("Statement {} failed: {e}. Nothing was changed.", i + 1 - offset)),
                     None => Error::msg(format!("{e}. Nothing was changed.")),
-                })?
-                - offset as u64
+                })?;
+            // Each sync statement changed one row (checked above). Not the total: sqlite3 reports
+            // a stale count for the PRAGMA before them.
+            list.len() as u64
         }
     })
 }
