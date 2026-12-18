@@ -1651,18 +1651,9 @@ pub async fn apply(target_conn: &str, tgt: &Session, jobs: &[u64], o: ScriptOpti
             let mut sqls: Vec<String> = pre.map(str::to_owned).into_iter().collect();
             let tables: Vec<&str> = list.iter().map(|(t, _)| *t).collect();
             sqls.extend(list.iter().map(|(_, q)| q.clone()));
-            // Only the sync statements' rows: sqlite3 reports a stale count for the PRAGMA before them.
-            let mut written = 0u64;
             remote
                 .transaction(&sqls, |i, n| {
-                    if i < offset {
-                        Ok(())
-                    } else if n == 1 {
-                        written += 1;
-                        Ok(())
-                    } else {
-                        Err(mismatch(tables[i - offset], n).to_string())
-                    }
+                    if i < offset || n == 1 { Ok(()) } else { Err(mismatch(tables[i - offset], n).to_string()) }
                 })
                 .await
                 .map_err(|(i, e)| match i {
@@ -1670,7 +1661,9 @@ pub async fn apply(target_conn: &str, tgt: &Session, jobs: &[u64], o: ScriptOpti
                     Some(i) => Error::msg(format!("Statement {} failed: {e}. Nothing was changed.", i + 1 - offset)),
                     None => Error::msg(format!("{e}. Nothing was changed.")),
                 })?;
-            written
+            // Each sync statement changed one row (checked above). Not the total: sqlite3 reports
+            // a stale count for the PRAGMA before them.
+            list.len() as u64
         }
     })
 }
