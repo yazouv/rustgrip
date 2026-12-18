@@ -68,6 +68,8 @@ interface Props {
 }
 
 const SYSTEM_SCHEMAS = new Set(["information_schema", "mysql", "performance_schema", "sys", "pg_catalog"]);
+/** ClickHouse's own databases. */
+const CLICKHOUSE_SYSTEM = new Set(["system", "information_schema", "INFORMATION_SCHEMA"]);
 
 // Collapsed folders are remembered across restarts.
 const CLOSED_KEY = "rustgrip.closedFolders";
@@ -366,6 +368,7 @@ function ConnectionNode({
   const [redisRefresh, setRedisRefresh] = useState(0);
   const redis = c.kind === "redis";
   const mongo = c.kind === "mongo";
+  const clickhouse = c.kind === "clickhouse";
   const sql = isSql(c.kind);
   const status = state?.status ?? "idle";
   const namespaces = state?.info?.namespaces ?? [];
@@ -394,10 +397,10 @@ function ConnectionNode({
         className={`row row-conn ${dragging ? "dragging" : ""}`}
         onClick={toggle}
         onPointerDown={onPointerDown}
-        onDoubleClick={() => p.onOpenConsole(c.id)}
+        onDoubleClick={() => !clickhouse && p.onOpenConsole(c.id)}
         onContextMenu={(e) =>
           openMenu(e, [
-            { label: t("New console"), icon: <SquareTerminal size={13} />, run: () => p.onOpenConsole(c.id) },
+            !clickhouse && { label: t("New console"), icon: <SquareTerminal size={13} />, run: () => p.onOpenConsole(c.id) },
             redis && { label: t("Browse keys"), icon: <KeySquare size={13} />, run: () => p.onOpenKeys(c.id, Number(c.database) || 0) },
             sql && {
               label: t("Open SQL file…"),
@@ -411,7 +414,7 @@ function ConnectionNode({
             status === "connected"
               ? { label: t("Disconnect"), icon: <Unplug size={13} />, run: () => p.onDisconnect(c.id) }
               : { label: t("Connect"), icon: <Plug size={13} />, run: () => p.onConnect(c.id) },
-            status === "connected" && !sql && {
+            status === "connected" && !sql && !clickhouse && {
               label: t("Refresh"),
               icon: <RefreshCw size={13} />,
               run: () => {
@@ -419,8 +422,8 @@ function ConnectionNode({
                 setRedisRefresh((n) => n + 1);
               },
             },
-            status === "connected" && sql && {
-              label: t("Refresh schema"),
+            status === "connected" && (sql || clickhouse) && {
+              label: clickhouse ? t("Refresh") : t("Refresh schema"),
               icon: <RefreshCw size={13} />,
               run: async () => {
                 schema.clear(c.id);
@@ -455,9 +458,11 @@ function ConnectionNode({
         {status === "connected" && <span className="dot-ok" title={state?.info?.version} />}
         {status === "error" && <span className="dot-err" title={state?.error} />}
         <span className="row-actions" onClick={(e) => e.stopPropagation()}>
-          <button className="icon-btn" title={t("New console")} aria-label={t("New console")} onClick={() => p.onOpenConsole(c.id)}>
-            <SquareTerminal size={14} />
-          </button>
+          {!clickhouse && (
+            <button className="icon-btn" title={t("New console")} aria-label={t("New console")} onClick={() => p.onOpenConsole(c.id)}>
+              <SquareTerminal size={14} />
+            </button>
+          )}
           <button className="icon-btn" title={t("Edit")} aria-label={t("Edit")} onClick={() => p.onEdit(c)}>
             <Pencil size={14} />
           </button>
@@ -483,6 +488,21 @@ function ConnectionNode({
       {open && status === "connected" && mongo && (
         <div className="children">
           <MongoDatabases c={c} refresh={redisRefresh} onOpenCollection={p.onOpenCollection} onOpenConsole={p.onOpenConsole} />
+        </div>
+      )}
+      {open && status === "connected" && clickhouse && (
+        <div className="children">
+          {[...namespaces]
+            .sort((a, b) => Number(CLICKHOUSE_SYSTEM.has(a)) - Number(CLICKHOUSE_SYSTEM.has(b)) || a.localeCompare(b))
+            .map((ns) => (
+              <div key={ns} className={`row ${CLICKHOUSE_SYSTEM.has(ns) ? "dim" : ""}`} title={ns}>
+                <span style={{ width: 14, flexShrink: 0 }} />
+                <Database size={14} className="muted" />
+                <span className="label">
+                  <Hl text={ns} query={filter} />
+                </span>
+              </div>
+            ))}
         </div>
       )}
       {open && status === "connected" && sql && (

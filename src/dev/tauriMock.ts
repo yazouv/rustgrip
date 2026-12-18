@@ -117,6 +117,8 @@ let connections: (typeof connection)[] = [
   { ...connection, id: "redis-cache", name: "Cache & queues", kind: "redis", host: "127.0.0.1", port: 6379, user: "", filePath: "", color: "#06B6D4", folder: "Shop" },
   // Answered by mongoMock.ts.
   { ...connection, id: "mongo-shop", name: "Shop documents", kind: "mongo", host: "127.0.0.1", port: 27017, user: "", filePath: "", color: "#22C55E", folder: "Shop" },
+  // Connects and lists its databases.
+  { ...connection, id: "clickhouse-events", name: "Events", kind: "clickhouse", host: "127.0.0.1", port: 8123, user: "default", filePath: "", color: "#6366F1", folder: "Billing" },
 ];
 let folders = ["Shop", "Billing", "Empty project"];
 
@@ -165,6 +167,8 @@ const handlers: Record<string, (a: any) => unknown> = {
     const kind = connections.find((c) => c.id === id)?.kind;
     if (kind === "redis") return { version: "Redis 7.4.1 (mock)", namespaces: Array.from({ length: 16 }, (_, i) => String(i)), tunnelPort: null };
     if (kind === "mongo") return { version: "MongoDB 8.0.4 (mock)", namespaces: mongoDatabases(), tunnelPort: null };
+    if (kind === "clickhouse")
+      return { version: "ClickHouse 25.8.3.66 (mock)", namespaces: ["INFORMATION_SCHEMA", "analytics", "default", "information_schema", "system"], tunnelPort: null };
     return { version: "SQLite 3.46 (mock)", namespaces: ["main"], tunnelPort: null };
   },
   list_namespaces: () => ["main"],

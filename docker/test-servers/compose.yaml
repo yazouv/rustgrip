@@ -3,10 +3,18 @@
 #   set -a && . docker/test-servers/test.env && set +a && cd src-tauri && cargo test
 #   docker compose -f docker/test-servers/compose.yaml down
 # Throwaway: no volumes, test passwords, ports on 127.0.0.1 only and away from the usual
-# ones, so a database already installed on the machine is left alone.
+# ones, so a database already installed on the machine is left alone. The TLS servers use
+# certificates the `certs` service writes into .certs/ (git-ignored) on the first start.
 name: rustgrip-test
 
+# The TLS servers copy the certificates to a folder of their own, owned by their user, the key
+# private (Postgres refuses a key others can read).
+
 services:
+  certs:
+    build: certs
+    volumes: ["./.certs:/out"]
+
   postgres:
     image: postgres:17
     environment:
@@ -17,10 +25,47 @@ services:
       interval: 2s
       retries: 30
 
+  # TLS only, and a client certificate instead of a password (CN=postgres).
+  postgres-mtls:
+    image: postgres:17
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_PASSWORD: rgpass
+    volumes: ["./.certs:/certs:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.crt /certs/server.key /tls/
+        printf 'local all all trust\nhostssl all all all cert\n' > /tls/pg_hba.conf
+        chown -R postgres /tls && chmod 600 /tls/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_ca_file=/tls/ca.crt \
+          -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key -c hba_file=/tls/pg_hba.conf
+    ports: ["127.0.0.1:55433:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  # TLS with the test CA's certificate, and the user rg_cert (REQUIRE X509) for the client
+  # certificate test; plain connections still work.
   mysql:
     image: mysql:8.4
+    depends_on:
+      certs: { condition: service_completed_successfully }
     environment:
       MYSQL_ROOT_PASSWORD: rgpass
+    volumes: ["./.certs:/certs:ro", "./mysql-init.sql:/docker-entrypoint-initdb.d/rg_cert.sql:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.crt /certs/server.key /tls/
+        chown -R mysql /tls && chmod 600 /tls/server.key
+        exec docker-entrypoint.sh mysqld --ssl-ca=/tls/ca.crt --ssl-cert=/tls/server.crt --ssl-key=/tls/server.key
     ports: ["127.0.0.1:53306:3306"]
     healthcheck:
       # Over TCP: the entrypoint's first, temporary server doesn't listen on it.
@@ -30,8 +75,19 @@ services:
 
   mariadb:
     image: mariadb:11
+    depends_on:
+      certs: { condition: service_completed_successfully }
     environment:
       MARIADB_ROOT_PASSWORD: rgpass
+    volumes: ["./.certs:/certs:ro", "./mysql-init.sql:/docker-entrypoint-initdb.d/rg_cert.sql:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.crt /certs/server.key /tls/
+        chown -R mysql /tls && chmod 600 /tls/server.key
+        exec docker-entrypoint.sh mariadbd --ssl-ca=/tls/ca.crt --ssl-cert=/tls/server.crt --ssl-key=/tls/server.key
     ports: ["127.0.0.1:53307:3306"]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -46,6 +102,28 @@ services:
       interval: 2s
       retries: 30
 
+  # TLS only, with a password; a client certificate is optional, but must be the CA's.
+  redis-tls:
+    image: redis:7
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    volumes: ["./.certs:/certs:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.crt /certs/server.key /tls/
+        chown -R redis /tls && chmod 600 /tls/server.key
+        exec docker-entrypoint.sh redis-server --port 0 --tls-port 6379 --requirepass rgpass \
+          --tls-ca-cert-file /tls/ca.crt --tls-cert-file /tls/server.crt --tls-key-file /tls/server.key \
+          --tls-auth-clients optional
+    ports: ["127.0.0.1:56380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "--tls", "--cacert", "/tls/ca.crt", "--no-auth-warning", "-a", "rgpass", "ping"]
+      interval: 2s
+      retries: 30
+
   mongo:
     image: mongo:7
     ports: ["127.0.0.1:57017:27017"]
@@ -53,6 +131,53 @@ services:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 2s
       retries: 30
+
+  # TLS only; a client certificate is optional, but must be the CA's.
+  mongo-tls:
+    image: mongo:7
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    volumes: ["./.certs:/certs:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.pem /tls/
+        chown -R mongodb /tls && chmod 600 /tls/server.pem
+        exec docker-entrypoint.sh mongod --bind_ip_all --tlsMode requireTLS --tlsCAFile /tls/ca.crt \
+          --tlsCertificateKeyFile /tls/server.pem --tlsAllowConnectionsWithoutCertificates
+    ports: ["127.0.0.1:57018:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--tls", "--tlsCAFile", "/tls/ca.crt", "--host", "localhost",
+             "--eval", "db.adminCommand('ping').ok"]
+      interval: 2s
+      retries: 30
+
+  # HTTP on 8123 and HTTPS on 8443, user default / rgpass. The SSH server reaches it as
+  # clickhouse:8443 (the HTTPS through a tunnel test).
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    environment:
+      CLICKHOUSE_PASSWORD: rgpass
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    volumes: ["./.certs:/certs:ro", "./clickhouse-tls.xml:/etc/clickhouse-server/config.d/tls.xml:ro"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir -p /tls && cp /certs/ca.crt /certs/server.crt /certs/server.key /tls/
+        chown -R clickhouse /tls && chmod 600 /tls/server.key
+        exec /entrypoint.sh
+    ports: ["127.0.0.1:58123:8123", "127.0.0.1:58443:8443"]
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--password", "rgpass", "-q", "SELECT 1"]
+      interval: 2s
+      retries: 60
 
   # SQLite over SSH: sshd, sh and sqlite3, user rg / rgpass.
   sqlite-ssh:

@@ -25,6 +25,7 @@
   --docker: #8b9cff;
   --redis-icon: #e0a458;
   --mongo-icon: #b39ddb;
+  --clickhouse-icon: #6fb8b0;
   --logo-tile: #17191f;
   --logo-tile-line: #2a2e37;
   /* Overlays (zebra rows, hover, hairlines, scrollbars, canvas dots): white on dark, black on light. */
@@ -92,6 +93,7 @@
   --docker: #4f5bd5;
   --redis-icon: #a15c07;
   --mongo-icon: #6a4fb3;
+  --clickhouse-icon: #2b7a72;
   --logo-tile: #ffffff;
   --logo-tile-line: #dfe2e8;
   --tint: 0, 0, 0;

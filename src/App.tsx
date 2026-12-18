@@ -166,6 +166,11 @@ export default function App() {
   const openConsole = useCallback(
     (connId: string | null, namespace: string | null = null, sql = "") => {
       const c = connections.find((x) => x.id === connId);
+      if (c?.kind === "clickhouse") {
+        toast.info(t("ClickHouse connections list their databases; the SQL console comes in a later version."));
+        if (connId && conn[connId]?.status !== "connected") connect(connId);
+        return "";
+      }
       // A Redis connection gets a Redis console; its namespace is the database index.
       // A MongoDB connection a MongoDB console; its namespace is the database ("test" by default).
       const redis = c?.kind === "redis";

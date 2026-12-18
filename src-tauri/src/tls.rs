@@ -1,6 +1,6 @@
-//! TLS of the connections that aren't SQL (Redis, MongoDB): rustls with ring, set up here so the
-//! TLS modes, CA file and client certificate of the settings behave as for the SQL databases.
-//! Neither Redis nor MongoDB negotiates TLS (a TLS port only speaks TLS): "off" and "if
+//! TLS of the connections that sqlx doesn't make (Redis, MongoDB, ClickHouse): rustls with ring,
+//! set up here so the TLS modes, CA file and client certificate of the settings behave as for the
+//! SQL databases. None of them negotiates TLS (a TLS port only speaks TLS): "off" and "if
 //! available" connect without it, the other modes with it.
 
 use std::sync::Arc;
@@ -16,6 +16,16 @@ use crate::config::{ConnectionConfig, SslMode};
 use crate::db::{client_certificate_error, client_identity, ssl_ca};
 use crate::error::{Error, Result};
 
+/// Makes ring the process's default rustls provider. sqlx builds its certificate verifier with the
+/// default provider, and rustls only picks one by itself when a single backend is compiled in: the
+/// MongoDB driver brings aws-lc-rs next to ring, so a Postgres or MySQL connection checking the
+/// server's certificate against a CA file panicked. Called before each SQL connection; only the
+/// first call installs it.
+pub fn install_default_provider() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 /// A client certificate refused during the handshake reads like for the SQL databases.
 pub fn tls_failure(detail: &str) -> Error {
     client_certificate_error(detail).unwrap_or_else(|| Error::msg(detail.to_owned()))
@@ -25,6 +35,15 @@ pub fn tls_failure(detail: &str) -> Error {
 /// match is given per connection (`server_name`): the one of the settings, even through an SSH
 /// tunnel (the server is the same), which the SQL drivers can't do.
 pub fn client_config(cfg: &ConnectionConfig) -> Result<Option<Arc<ClientConfig>>> {
+    client_config_for(cfg, None)
+}
+
+/// As `client_config`, the certificate checked against `name` whatever name the connection uses:
+/// for clients that connect by URL (ClickHouse's HTTP client goes to the tunnel's local port).
+pub fn client_config_for(
+    cfg: &ConnectionConfig,
+    name: Option<ServerName<'static>>,
+) -> Result<Option<Arc<ClientConfig>>> {
     let verify = match cfg.ssl_mode {
         SslMode::Disable | SslMode::Prefer => return Ok(None),
         SslMode::Require => None,
@@ -46,6 +65,10 @@ pub fn client_config(cfg: &ConnectionConfig) -> Result<Option<Arc<ClientConfig>>
                 .map_err(|e| Error::msg(e.to_string()))?;
             if full { webpki } else { Arc::new(ChainOnly(webpki)) }
         }
+    };
+    let verifier: Arc<dyn ServerCertVerifier> = match name {
+        Some(name) => Arc::new(FixedName { inner: verifier, name }),
+        None => verifier,
     };
     let builder = builder.dangerous().with_custom_certificate_verifier(verifier);
     let config = match client_identity(cfg)? {
@@ -168,5 +191,47 @@ impl ServerCertVerifier for ChainOnly {
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.0.supported_verify_schemes()
+    }
+}
+
+/// Checks the certificate against a fixed name instead of the one the connection used.
+#[derive(Debug)]
+struct FixedName {
+    inner: Arc<dyn ServerCertVerifier>,
+    name: ServerName<'static>,
+}
+
+impl ServerCertVerifier for FixedName {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        _: &ServerName<'_>,
+        ocsp: &[u8],
+        now: UnixTime,
+    ) -> std::result::Result<ServerCertVerified, rustls::Error> {
+        self.inner.verify_server_cert(end_entity, intermediates, &self.name, ocsp, now)
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> std::result::Result<HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.inner.supported_verify_schemes()
     }
 }

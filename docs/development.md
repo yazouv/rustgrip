@@ -13,8 +13,10 @@ The [README](../README.md#development) has the commands to build, run and test t
 variable names one; without it, they are skipped.
 
 **All of them at once, with Docker**: `docker/test-servers/compose.yaml` starts Postgres, MySQL, MariaDB, Redis,
-MongoDB and an SSH server with `sqlite3`, and `docker/test-servers/test.env` names them (throwaway servers, test
-passwords, ports on 127.0.0.1 away from the usual ones):
+MongoDB, ClickHouse and an SSH server with `sqlite3`, plus the TLS servers of the certificate tests, and
+`docker/test-servers/test.env` names them (throwaway servers, test passwords, ports on 127.0.0.1 away from the usual
+ones). On the first start, its `certs` service writes a throwaway CA and the server and client certificates into
+`docker/test-servers/.certs/` (git-ignored; delete it for new ones):
 
 ```bash
 docker compose -f docker/test-servers/compose.yaml up -d --wait
@@ -25,7 +27,7 @@ docker compose -f docker/test-servers/compose.yaml down
 
 In PowerShell, load the variables with
 `Get-Content docker/test-servers/test.env | Where-Object { $_ -match '^[A-Z]' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }`.
-The TLS and client certificate tests below need servers set up for them, and aren't in it.
+Data is kept in anonymous volumes while a container is only recreated: `down` before `up` starts from empty servers.
 
 The CI's **Live tests** job does the same on every pull request, on Ubuntu.
 
@@ -38,6 +40,8 @@ The CI's **Live tests** job does the same on every pull request, on Ubuntu.
 | `RUSTGRIP_TEST_REDIS_TLS=127.0.0.1:6380`             | Redis, TLS only, with a password                           |
 | `RUSTGRIP_TEST_MONGO=127.0.0.1:27017`                | MongoDB                                                    |
 | `RUSTGRIP_TEST_MONGO_TLS=127.0.0.1:27018`            | MongoDB, TLS only                                          |
+| `RUSTGRIP_TEST_CLICKHOUSE=127.0.0.1:8123`            | ClickHouse, its HTTP port                                  |
+| `RUSTGRIP_TEST_CLICKHOUSE_TLS=127.0.0.1:8443`        | ClickHouse, its HTTPS port                                 |
 | `RUSTGRIP_TEST_SQLITE_SSH=127.0.0.1:52222`           | an SSH server with `sh` and `sqlite3`                      |
 
 Passwords go in `RUSTGRIP_TEST_PG_PASSWORD`, `RUSTGRIP_TEST_MYSQL_PASSWORD` and `RUSTGRIP_TEST_MARIADB_PASSWORD`.
@@ -53,7 +57,8 @@ over SSH too), and console transactions.
 - MySQL and MariaDB: the databases `rustgrip_test`, `rustgrip_edit_test`, `rustgrip_cmp_a`, `rustgrip_cmp_b`,
   `rustgrip_explain_live`, `rustgrip_params_test`, `rustgrip_params_types`, `rustgrip_dcmp_a`, `rustgrip_dcmp_b`, `rustgrip_tx_test`.
 
-**Client certificates** (mutual TLS) need a server set up for them:
+**Client certificates** (mutual TLS) need a server set up for them (the compose file's `postgres-mtls`, and its
+`mysql` / `mariadb` with the user `rg_cert`):
 - Postgres: `RUSTGRIP_TEST_PG_MTLS` and `RUSTGRIP_TEST_PG_MTLS_CERTS`; see `postgres_client_certificates` in
   `src-tauri/src/pg_live_tests.rs`.
 - MySQL and MariaDB: `RUSTGRIP_TEST_MY_MTLS_CERTS`; see `mysql_client_certificates` in
@@ -76,6 +81,13 @@ create.
 The TLS test (modes, CA, client certificates) needs a server started with `--tlsMode requireTLS` and
 `--tlsAllowConnectionsWithoutCertificates`, and `RUSTGRIP_TEST_MONGO_CA`, the CA file. A `client.crt` / `client.key`
 signed by it, and optionally a `rogue.crt` / `rogue.key` signed by another CA, are used from the same folder.
+
+**ClickHouse** (`src-tauri/src/clickhouse_live_tests.rs`): version, databases, the default database check, the
+server's errors, TLS on the wrong port, TLS modes and client certificates. The user is in
+`RUSTGRIP_TEST_CLICKHOUSE_USER` (`default` when unset), the password in `RUSTGRIP_TEST_CLICKHOUSE_PASSWORD`, the CA
+of the HTTPS port in `RUSTGRIP_TEST_CLICKHOUSE_CA` (with `client.crt` / `client.key` and `rogue.crt` / `rogue.key` next
+to it, as for Redis). `RUSTGRIP_TEST_CLICKHOUSE_TLS_SSH` names the HTTPS port as the SQLite over SSH test server
+reaches it (`clickhouse:8443`), for HTTPS through a tunnel. The tests only read.
 
 **SQLite over SSH** (`src-tauri/src/sqlite_ssh_live_tests.rs`): connection checks and their messages, missing or too
 old `sqlite3`, missing or read-only files and folders, hostile paths, every value type byte for byte against local
@@ -114,7 +126,8 @@ your public key to `/home/rg/.ssh/authorized_keys` for the key test.
 | `docker.rs`        | Docker container detection (bollard)                                                     |
 | `redis_db.rs`      | Redis sessions: connection (TLS, tunnel), `SCAN`, reads by page, guarded edits, console   |
 | `redis_cmd.rs`     | Redis console lines (redis-cli quoting), refused and confirmed commands, replies         |
-| `tls.rs`           | rustls setup shared by Redis and MongoDB (modes, CA, client certificates)                |
+| `tls.rs`           | rustls setup shared by Redis, MongoDB and ClickHouse (modes, CA, client certificates)    |
+| `clickhouse_db.rs` | ClickHouse sessions over its HTTP interface (reqwest): connection, TLS, tunnel, databases |
 | `mongo_db.rs`      | MongoDB sessions (official driver): connection, browsing, pages, guarded edits, console   |
 | `mongo_shell.rs`   | mongosh-like statements and relaxed JSON parser, Extended JSON writer, confirmations     |
 | `mongo_bridge.rs`  | in-process SOCKS5 proxy doing the TLS and the SSH routing for the driver                 |
