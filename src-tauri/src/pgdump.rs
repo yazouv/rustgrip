@@ -38,12 +38,11 @@ pub(super) const HEADER: &str = "\
 ";
 
 /// Identity, serial and default sequences come with their tables; these are the others.
-const PG_FREE_SEQUENCES: &str = "SELECT s.relname::text, ps.last_value::text, \
+const PG_FREE_SEQUENCES: &str = "SELECT s.relname::text, CASE WHEN has_sequence_privilege(s.oid, 'SELECT,USAGE') THEN pg_sequence_last_value(s.oid)::text END, \
        format_type(q.seqtypid, NULL), q.seqstart::text, q.seqincrement::text, \
        q.seqmin::text, q.seqmax::text, q.seqcache::text, CASE WHEN q.seqcycle THEN 'YES' ELSE 'NO' END \
      FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace \
      JOIN pg_sequence q ON q.seqrelid = s.oid \
-     LEFT JOIN pg_sequences ps ON ps.schemaname = n.nspname AND ps.sequencename = s.relname \
      WHERE n.nspname = $1 AND s.relkind = 'S' AND NOT EXISTS (SELECT 1 FROM pg_depend d \
        WHERE d.classid = 'pg_class'::regclass AND d.objid = s.oid AND d.deptype IN ('i', 'e')) \
      ORDER BY 1";

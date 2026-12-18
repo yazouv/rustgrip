@@ -537,11 +537,13 @@ const PG_PARENTS: &str = "SELECT pn.nspname::text, p.relname::text \
 
 // Sequences behind the columns: named in a default (owned by the column for serial), or identity;
 // with their options (see `PgSeqOptions::from_cells`).
+// `last_value` is read for these sequences only, as the pg_sequences view does it: the view computes
+// it for every sequence of the database, and fails when another session drops one meanwhile.
 const PG_SEQUENCES: &str = "SELECT a.attname::text, sn.nspname::text, s.relname::text, \
        CASE WHEN EXISTS (SELECT 1 FROM pg_depend o WHERE o.classid = 'pg_class'::regclass AND o.objid = s.oid \
          AND o.refclassid = 'pg_class'::regclass AND o.refobjid = c.oid AND o.refobjsubid = a.attnum \
          AND o.deptype = 'a') THEN 'owned' ELSE 'default' END, \
-       ps.last_value::text, format_type(q.seqtypid, NULL), q.seqstart::text, q.seqincrement::text, \
+       CASE WHEN has_sequence_privilege(s.oid, 'SELECT,USAGE') THEN pg_sequence_last_value(s.oid)::text END, format_type(q.seqtypid, NULL), q.seqstart::text, q.seqincrement::text, \
        q.seqmin::text, q.seqmax::text, q.seqcache::text, CASE WHEN q.seqcycle THEN 'YES' ELSE 'NO' END \
      FROM pg_attrdef d \
      JOIN pg_class c ON c.oid = d.adrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
@@ -550,11 +552,10 @@ const PG_SEQUENCES: &str = "SELECT a.attname::text, sn.nspname::text, s.relname:
        AND dep.refclassid = 'pg_class'::regclass \
      JOIN pg_class s ON s.oid = dep.refobjid AND s.relkind = 'S' \
      JOIN pg_namespace sn ON sn.oid = s.relnamespace \
-     LEFT JOIN pg_sequences ps ON ps.schemaname = sn.nspname AND ps.sequencename = s.relname \
      LEFT JOIN pg_sequence q ON q.seqrelid = s.oid \
      WHERE n.nspname = $1 AND c.relname = $2 AND a.attgenerated = '' \
      UNION ALL \
-     SELECT a.attname::text, sn.nspname::text, s.relname::text, 'identity', ps.last_value::text, \
+     SELECT a.attname::text, sn.nspname::text, s.relname::text, 'identity', CASE WHEN has_sequence_privilege(s.oid, 'SELECT,USAGE') THEN pg_sequence_last_value(s.oid)::text END, \
        format_type(q.seqtypid, NULL), q.seqstart::text, q.seqincrement::text, \
        q.seqmin::text, q.seqmax::text, q.seqcache::text, CASE WHEN q.seqcycle THEN 'YES' ELSE 'NO' END \
      FROM pg_attribute a \
@@ -563,7 +564,6 @@ const PG_SEQUENCES: &str = "SELECT a.attname::text, sn.nspname::text, s.relname:
        AND dep.refobjid = c.oid AND dep.refobjsubid = a.attnum AND dep.deptype = 'i' \
      JOIN pg_class s ON s.oid = dep.objid AND s.relkind = 'S' \
      JOIN pg_namespace sn ON sn.oid = s.relnamespace \
-     LEFT JOIN pg_sequences ps ON ps.schemaname = sn.nspname AND ps.sequencename = s.relname \
      LEFT JOIN pg_sequence q ON q.seqrelid = s.oid \
      WHERE n.nspname = $1 AND c.relname = $2 AND a.attidentity <> '' \
      ORDER BY 1, 2, 3";
