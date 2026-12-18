@@ -80,20 +80,9 @@ old `sqlite3`, missing or read-only files and folders, hostile paths, every valu
 SQLite, empty results' columns, scripts failing midway, console state, data editor quoting, rebuilds, exports, dumps,
 CSV import, Stop, reconnection, paging, busy timeout and WAL, query parameters. The user is in `RUSTGRIP_TEST_SQLITE_SSH_USER` (default
 `rg`), the password in `RUSTGRIP_TEST_SQLITE_SSH_PASSWORD`, and optionally a private key the server accepts in
-`RUSTGRIP_TEST_SQLITE_SSH_KEY`. Each test works in its own folder under `~/rgtest/` and removes it. The `sqlite-ssh` service of the compose file is one; a container that
-fits (add your public key to `/home/rg/.ssh/authorized_keys` for the key test):
-
-```dockerfile
-FROM alpine:3.20
-RUN apk add --no-cache openssh sqlite && ssh-keygen -A \
- && adduser -D -s /bin/sh rg && echo 'rg:rgpass' | chpasswd \
- && sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
-CMD ["/usr/sbin/sshd", "-D", "-e"]
-```
-
-```bash
-docker build -t rg-sqlssh . && docker run -d --name rg-sqlssh -p 127.0.0.1:52222:22 rg-sqlssh
-```
+`RUSTGRIP_TEST_SQLITE_SSH_KEY`. Each test works in its own folder under `~/rgtest/` and removes it. The compose
+file's `sqlite-ssh` service is such a server ([its Dockerfile](../docker/test-servers/sqlite-ssh/Dockerfile)); add
+your public key to `/home/rg/.ssh/authorized_keys` for the key test.
 
 ## Project layout
 
