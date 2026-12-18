@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.2](https://github.com/yazouv/rustgrip/compare/v0.4.1...v0.4.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* bugs found by running the live tests against real servers ([685c7d1](https://github.com/yazouv/rustgrip/commit/685c7d1a867c97315523b3d294e1c95362d0be93))
+* **datacmp:** read Postgres numeric keys in numeric order, count the rows of a sync over SSH ([01c3e57](https://github.com/yazouv/rustgrip/commit/01c3e57530de30f2d8d3e59b1b1d36afce68d0a7))
+* **dump:** read the last value of the dumped sequences only ([781442e](https://github.com/yazouv/rustgrip/commit/781442e52a07f1b3a59be7ef4b412d4e820eda5a))
+* **mongo:** a stop wins over a result that is ready at the same time ([c1a1c37](https://github.com/yazouv/rustgrip/commit/c1a1c37d29aa1baaa88701ca9bd59d484ace7e3c))
+* **mongo:** Stop always reads as stopped ([2eb199f](https://github.com/yazouv/rustgrip/commit/2eb199f67504897ff5cf57424f6c99ed96e85ed4))
+* **mongo:** Stop always reads as stopped ([c93ed53](https://github.com/yazouv/rustgrip/commit/c93ed53d9f73ca6de35168643987cb97e444dbca))
+
 ## [0.4.1](https://github.com/yazouv/rustgrip/compare/v0.4.0...v0.4.1) (2026-12-17)
 
 
