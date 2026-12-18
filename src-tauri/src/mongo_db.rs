@@ -729,9 +729,11 @@ impl MongoSession {
 
     // ---- console ----------------------------------------------------------------------------
 
-    /// Stops the console's running statement: its operations are killed on the server (found by
-    /// the console client's application name), and the statement is dropped.
+    /// Stops the console's running statement: the statement is dropped, then its operations are
+    /// killed on the server (found by the console client's application name). Dropped first: a
+    /// killed operation's "interrupted" error, coming back before, would read as a plain error.
     pub async fn cancel(&self) {
+        self.cancel.send_modify(|g| *g += 1);
         let admin = self.client.database("admin");
         let ops = admin
             .run_command(doc! { "currentOp": 1, "$ownOps": true, "appName": &self.console_app })
@@ -744,7 +746,6 @@ impl MongoSession {
                 let _ = admin.run_command(doc! { "killOp": 1, "op": opid.clone() }).await;
             }
         }
-        self.cancel.send_modify(|g| *g += 1);
     }
 
     /// Runs the console text's statements one after the other in database `db` (a `use` moves
