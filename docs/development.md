@@ -13,8 +13,10 @@ The [README](../README.md#development) has the commands to build, run and test t
 variable names one; without it, they are skipped.
 
 **All of them at once, with Docker**: `docker/test-servers/compose.yaml` starts Postgres, MySQL, MariaDB, Redis,
-MongoDB and an SSH server with `sqlite3`, and `docker/test-servers/test.env` names them (throwaway servers, test
-passwords, ports on 127.0.0.1 away from the usual ones):
+MongoDB and an SSH server with `sqlite3`, plus the TLS servers of the certificate tests, and
+`docker/test-servers/test.env` names them (throwaway servers, test passwords, ports on 127.0.0.1 away from the usual
+ones). On the first start, its `certs` service writes a throwaway CA and the server and client certificates into
+`docker/test-servers/.certs/` (git-ignored; delete it for new ones):
 
 ```bash
 docker compose -f docker/test-servers/compose.yaml up -d --wait
@@ -25,7 +27,7 @@ docker compose -f docker/test-servers/compose.yaml down
 
 In PowerShell, load the variables with
 `Get-Content docker/test-servers/test.env | Where-Object { $_ -match '^[A-Z]' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }`.
-The TLS and client certificate tests below need servers set up for them, and aren't in it.
+Data is kept in anonymous volumes while a container is only recreated: `down` before `up` starts from empty servers.
 
 The CI's **Live tests** job does the same on every pull request, on Ubuntu.
 
@@ -55,7 +57,8 @@ over SSH too), and console transactions.
 - MySQL and MariaDB: the databases `rustgrip_test`, `rustgrip_edit_test`, `rustgrip_cmp_a`, `rustgrip_cmp_b`,
   `rustgrip_explain_live`, `rustgrip_params_test`, `rustgrip_params_types`, `rustgrip_dcmp_a`, `rustgrip_dcmp_b`, `rustgrip_tx_test`.
 
-**Client certificates** (mutual TLS) need a server set up for them:
+**Client certificates** (mutual TLS) need a server set up for them (the compose file's `postgres-mtls`, and its
+`mysql` / `mariadb` with the user `rg_cert`):
 - Postgres: `RUSTGRIP_TEST_PG_MTLS` and `RUSTGRIP_TEST_PG_MTLS_CERTS`; see `postgres_client_certificates` in
   `src-tauri/src/pg_live_tests.rs`.
 - MySQL and MariaDB: `RUSTGRIP_TEST_MY_MTLS_CERTS`; see `mysql_client_certificates` in

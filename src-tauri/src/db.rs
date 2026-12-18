@@ -313,6 +313,7 @@ pub struct Session {
 
 impl Session {
     pub async fn open(cfg: &ConnectionConfig, password: Option<&str>, tunnel: Option<Tunnel>) -> Result<Self> {
+        crate::tls::install_default_provider();
         let (host, port) = match &tunnel {
             Some(t) => ("127.0.0.1".to_owned(), t.local_port),
             None => (

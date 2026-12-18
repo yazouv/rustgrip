@@ -16,6 +16,16 @@ use crate::config::{ConnectionConfig, SslMode};
 use crate::db::{client_certificate_error, client_identity, ssl_ca};
 use crate::error::{Error, Result};
 
+/// Makes ring the process's default rustls provider. sqlx builds its certificate verifier with the
+/// default provider, and rustls only picks one by itself when a single backend is compiled in: the
+/// MongoDB driver brings aws-lc-rs next to ring, so a Postgres or MySQL connection checking the
+/// server's certificate against a CA file panicked. Called before each SQL connection; only the
+/// first call installs it.
+pub fn install_default_provider() {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 /// A client certificate refused during the handshake reads like for the SQL databases.
 pub fn tls_failure(detail: &str) -> Error {
     client_certificate_error(detail).unwrap_or_else(|| Error::msg(detail.to_owned()))
