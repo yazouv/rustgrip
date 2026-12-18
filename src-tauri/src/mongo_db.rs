@@ -793,9 +793,11 @@ impl MongoSession {
                 cancelled = true;
                 break;
             }
+            // Stop first: a killed statement's "interrupted" error may be ready at the same time.
             let result = tokio::select! {
-                r = self.exec(&mut db, st) => Some(r),
+                biased;
                 _ = stop.changed() => None,
+                r = self.exec(&mut db, st) => Some(r),
             };
             entry.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
             match result {
@@ -825,8 +827,9 @@ impl MongoSession {
         };
         let mut stop = self.cancel.subscribe();
         let result = tokio::select! {
-            r = page(&mut cursor, PAGE) => r,
+            biased;
             _ = stop.changed() => Err(Error::msg("Stopped: the operation was killed on the server")),
+            r = page(&mut cursor, PAGE) => r,
         };
         let (docs, more) = result?;
         if more {
