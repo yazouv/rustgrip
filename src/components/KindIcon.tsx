@@ -1,4 +1,4 @@
-import { Braces, Container, DatabaseZap } from "lucide-react";
+import { Braces, Columns3, Container, DatabaseZap } from "lucide-react";
 import { siSqlite } from "simple-icons";
 import type { DbKind } from "../api";
 import { MARIADB_SYMBOL } from "../brands/mariadb";
@@ -14,7 +14,9 @@ import postgresLogo from "../brands/postgresql-3colors.svg";
  *    not in Redis red (the policy also asks not to imitate its visual identity).
  *  - MongoDB: its policy forbids altering the leaf and allows the marks "only to identify and
  *    distinguish MongoDB products and services", without a clear rule for this use, so a generic
- *    icon (braces, for documents), not a leaf and not in MongoDB green. */
+ *    icon (braces, for documents), not a leaf and not in MongoDB green.
+ *  - ClickHouse: its trademark policy allows the word mark, "but not the logo", to describe
+ *    compatibility, so a generic icon (columns, for a column store), not its bars nor its yellow. */
 
 /** The database's mark. */
 export function KindIcon({ kind, size = 18 }: { kind: DbKind; size?: number }) {
@@ -45,6 +47,12 @@ export function KindIcon({ kind, size = 18 }: { kind: DbKind; size?: number }) {
       return (
         <span className="kind-icon" title="MongoDB" style={{ width: size, height: size, color: "var(--mongo-icon)" }}>
           <Braces size={size} strokeWidth={1.8} />
+        </span>
+      );
+    case "clickhouse":
+      return (
+        <span className="kind-icon" title="ClickHouse" style={{ width: size, height: size, color: "var(--clickhouse-icon)" }}>
+          <Columns3 size={size} strokeWidth={1.8} />
         </span>
       );
   }

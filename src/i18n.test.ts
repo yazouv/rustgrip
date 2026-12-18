@@ -89,6 +89,21 @@ describe("i18n", () => {
     );
   });
 
+  it("translates ClickHouse errors", () => {
+    setLang("fr", false);
+    expect(translateBackend("Can't reach the ClickHouse server at db:8123: error sending request")).toBe(
+      "Impossible de joindre le serveur ClickHouse sur db:8123 : error sending request",
+    );
+    expect(translateBackend("db:8123 doesn't answer in TLS: turn TLS off, or use ClickHouse's HTTPS port (8443 by default)")).toBe(
+      "db:8123 ne répond pas en TLS : désactivez TLS, ou utilisez le port HTTPS de ClickHouse (8443 par défaut)",
+    );
+    expect(translateBackend("This feature doesn't support ClickHouse yet")).toBe("Cette fonction ne prend pas encore en charge ClickHouse");
+    // The server's own errors pass through.
+    expect(translateBackend("Code: 81. DB::Exception: Database nope does not exist. (UNKNOWN_DATABASE)")).toBe(
+      "Code: 81. DB::Exception: Database nope does not exist. (UNKNOWN_DATABASE)",
+    );
+  });
+
   it("translates SQLite over SSH messages", () => {
     setLang("fr", false);
     expect(translateBackend("SQLite 3.45.3 over SSH · /srv/app/database/database.sqlite · WAL mode (its -wal and -shm files sit next to it) · read-only: the file isn't writable by deploy@web")).toBe(

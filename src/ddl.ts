@@ -286,6 +286,7 @@ export const TYPE_SUGGESTIONS: Record<DbKind, string[]> = {
   // No tables on Redis.
   redis: [],
   mongo: [],
+  clickhouse: [],
 };
 
 /** One column of the "New table" dialog. */

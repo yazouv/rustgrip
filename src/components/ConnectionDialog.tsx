@@ -9,7 +9,7 @@ import { takeUriCredentials } from "../mongo";
 import { DockerIcon, KindIcon } from "./KindIcon";
 import { toast } from "./Toasts";
 
-const KINDS: DbKind[] = ["sqlite", "mysql", "mariadb", "postgres", "redis", "mongo"];
+const KINDS: DbKind[] = ["sqlite", "mysql", "mariadb", "postgres", "redis", "mongo", "clickhouse"];
 const COLORS = ["#F97316", "#EF4444", "#EAB308", "#22C55E", "#06B6D4", "#6366F1", "#A855F7", "#EC4899"];
 
 const blank = (): ConnectionConfig => ({
@@ -55,16 +55,18 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
     setTestResult(null);
   };
   const setKind = (kind: DbKind) => {
-    const portWasDefault = !cfg.port || cfg.port === DEFAULT_PORT[cfg.kind];
-    // Default users follow the kind; Redis and MongoDB have none (often optional) and no "prefer" TLS
-    // (no negotiation: their port is either plain or TLS).
-    const defaultUser = (k: DbKind) => (k === "postgres" ? "postgres" : k === "redis" || k === "mongo" ? "" : "root");
-    const userWasDefault = ["", "root", "postgres"].includes(cfg.user);
+    const portWasDefault = !cfg.port || cfg.port === clickhousePort(cfg.kind, cfg.sslMode);
+    // Default users follow the kind; Redis and MongoDB have none (often optional). They and ClickHouse
+    // have no "prefer" TLS (no negotiation: a port is either plain or TLS).
+    const defaultUser = (k: DbKind) =>
+      k === "postgres" ? "postgres" : k === "redis" || k === "mongo" ? "" : k === "clickhouse" ? "default" : "root";
+    const userWasDefault = ["", "root", "postgres", "default"].includes(cfg.user);
+    const noPrefer = kind === "redis" || kind === "mongo" || kind === "clickhouse";
     set({
       kind,
-      port: portWasDefault ? DEFAULT_PORT[kind] : cfg.port,
+      port: portWasDefault ? clickhousePort(kind, cfg.sslMode) : cfg.port,
       user: userWasDefault ? defaultUser(kind) : cfg.user,
-      ...((kind === "redis" || kind === "mongo") && (cfg.sslMode ?? "prefer") === "prefer" ? { sslMode: "disable" as SslMode } : {}),
+      ...(noPrefer && (cfg.sslMode ?? "prefer") === "prefer" ? { sslMode: "disable" as SslMode } : {}),
       ...(kind !== "mongo" ? { uri: null, authSource: null } : {}),
       // A server's SQLite file isn't a MySQL / PostgreSQL connection: its SSH settings become a tunnel.
       sqliteSsh: kind === "sqlite" ? cfg.sqliteSsh : null,
@@ -197,11 +199,17 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
   const setJump = (patch: Partial<JumpHost>) => ssh && jump && set({ ssh: { ...ssh, jump: { ...jump, ...patch } } });
   const redis = cfg.kind === "redis";
   const mongo = cfg.kind === "mongo";
+  const clickhouse = cfg.kind === "clickhouse";
   const uriMode = mongo && byUri;
-  // Redis and MongoDB have no "if available" here: a connection still set to it (picked from a
-  // Docker container while another kind was selected, an older config) connects in clear, so it
-  // shows "Off".
-  const tls = (redis || mongo) && (cfg.sslMode ?? "prefer") === "prefer" ? "disable" : (cfg.sslMode ?? "prefer");
+  // Redis, MongoDB and ClickHouse have no "if available" here: a connection still set to it (picked
+  // from a Docker container while another kind was selected, an older config) connects in clear, so
+  // it shows "Off".
+  const tls = (redis || mongo || clickhouse) && (cfg.sslMode ?? "prefer") === "prefer" ? "disable" : (cfg.sslMode ?? "prefer");
+  // ClickHouse's HTTP and HTTPS ports differ: the default one follows TLS.
+  const setTls = (sslMode: SslMode) => {
+    const fromDefault = clickhouse && cfg.port === clickhousePort("clickhouse", cfg.sslMode);
+    set({ sslMode, ...(fromDefault ? { port: clickhousePort("clickhouse", sslMode) } : {}) });
+  };
   const local = (h: string) => ["", "localhost", "127.0.0.1", "::1", "[::1]"].includes(h.trim().toLowerCase());
   const uriHosts = /^\s*mongodb(?:\+srv)?:\/\/(?:[^@/?]*@)?([^/?]*)/i.exec(cfg.uri ?? "")?.[1] ?? "";
   const remote = !ssh && (uriMode ? uriHosts.split(",").some((h) => !local(h.replace(/:\d+$/, ""))) : !local(cfg.host));
@@ -236,7 +244,7 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
 
           {docker && (
             <div className="docker-list">
-              {docker.length === 0 && <div className="muted small">{t("No running MySQL / MariaDB / PostgreSQL / Redis / MongoDB container found.")}</div>}
+              {docker.length === 0 && <div className="muted small">{t("No running MySQL / MariaDB / PostgreSQL / Redis / MongoDB / ClickHouse container found.")}</div>}
               {docker.map((d) => (
                 <button key={d.containerId} className="docker-item" onClick={() => pickCandidate(d)}>
                   <KindIcon kind={d.kind} />
@@ -386,7 +394,7 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
                   ) : (
                     t("User")
                   )}
-                  <input value={cfg.user} placeholder={redis ? "default" : undefined} onChange={(e) => set({ user: e.target.value })} />
+                  <input value={cfg.user} placeholder={redis || clickhouse ? "default" : undefined} onChange={(e) => set({ user: e.target.value })} />
                 </label>
                 <label>
                   {t("Password")}
@@ -421,16 +429,16 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
                     </span>
                     <input
                       value={cfg.database ?? ""}
-                      placeholder={cfg.kind === "postgres" ? "postgres" : t("all databases")}
+                      placeholder={cfg.kind === "postgres" ? "postgres" : clickhouse ? "default" : t("all databases")}
                       onChange={(e) => set({ database: e.target.value })}
                     />
                   </label>
                 )}
                 <label>
                   TLS
-                  <select className="select" value={tls} onChange={(e) => set({ sslMode: e.target.value as SslMode })}>
+                  <select className="select" value={tls} onChange={(e) => setTls(e.target.value as SslMode)}>
                     <option value="disable">{t("Off")}</option>
-                    {!redis && !mongo && <option value="prefer">{t("If available (certificate not checked)")}</option>}
+                    {!redis && !mongo && !clickhouse && <option value="prefer">{t("If available (certificate not checked)")}</option>}
                     <option value="require">{t("Required (certificate not checked)")}</option>
                     <option value="verify-ca">{t("Required, verify certificate")}</option>
                     <option value="verify-full">{t("Required, verify certificate + host name")}</option>
@@ -648,6 +656,12 @@ function SshAuthFields({ auth, onAuth, secret, onSecret, storedHint }: SshAuthPr
       )}
     </>
   );
+}
+
+/** The default port of a kind; ClickHouse's depends on TLS (HTTP 8123, HTTPS 8443). */
+function clickhousePort(kind: DbKind, sslMode: SslMode | null | undefined) {
+  const tls = sslMode === "require" || sslMode === "verify-ca" || sslMode === "verify-full";
+  return kind === "clickhouse" && tls ? 8443 : DEFAULT_PORT[kind];
 }
 
 /** Includes the user, so two connections to the same server with different accounts read apart. */

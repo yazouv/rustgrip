@@ -139,8 +139,9 @@ export function setEditorKind(model: monaco.editor.ITextModel, kind: DbKind | nu
 
 function formatDialectOf(model: monaco.editor.ITextModel): FormatDialect {
   const kind = formatKinds.get(model.uri.toString());
-  // Redis and MongoDB consoles have their own language, without a formatter.
-  if (kind && kind !== "redis" && kind !== "mongo") return kind;
+  // Redis and MongoDB consoles have their own language, without a formatter. ClickHouse has no
+  // console yet.
+  if (kind && kind !== "redis" && kind !== "mongo" && kind !== "clickhouse") return kind;
   const lang = model.getLanguageId();
   return lang === "mysql" ? "mysql" : lang === "pgsql" ? "postgres" : "sqlite";
 }
