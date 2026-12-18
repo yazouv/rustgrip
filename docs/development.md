@@ -27,6 +27,8 @@ In PowerShell, load the variables with
 `Get-Content docker/test-servers/test.env | Where-Object { $_ -match '^[A-Z]' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }`.
 The TLS and client certificate tests below need servers set up for them, and aren't in it.
 
+The CI's **Live tests** job does the same on every pull request, on Ubuntu.
+
 | Variable                                             | Server                                                     |
 | ---------------------------------------------------- | ---------------------------------------------------------- |
 | `RUSTGRIP_TEST_PG=127.0.0.1:5432`                    | Postgres, user `postgres`                                  |
