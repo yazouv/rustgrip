@@ -1,3 +1,4 @@
+mod clickhouse_db;
 mod config;
 mod db;
 mod docker;
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
 use tokio::sync::{Mutex, RwLock};
 
+use clickhouse_db::ClickHouseSession;
 use config::{ConnectionConfig, Secrets, Store};
 use db::{ColumnInfo, SchemaGraph, Session, TableChanges, TableInfo, TableMeta, TablePage, TableQuery};
 use error::{Error, Result};
@@ -35,12 +37,14 @@ struct AppState {
     ui: ui_state::UiState,
 }
 
-/// A live connection: SQL (db.rs), Redis (redis_db.rs) or MongoDB (mongo_db.rs), separate families.
+/// A live connection: SQL (db.rs), Redis (redis_db.rs), MongoDB (mongo_db.rs) or ClickHouse
+/// (clickhouse_db.rs), separate families.
 #[derive(Clone)]
 enum Live {
     Sql(Arc<Session>),
     Redis(Arc<RedisSession>),
     Mongo(Arc<MongoSession>),
+    ClickHouse(Arc<ClickHouseSession>),
 }
 
 impl Live {
@@ -49,6 +53,7 @@ impl Live {
             Live::Sql(s) => s.version.clone(),
             Live::Redis(r) => r.version.clone(),
             Live::Mongo(m) => m.version.clone(),
+            Live::ClickHouse(c) => c.version.clone(),
         }
     }
 
@@ -57,6 +62,7 @@ impl Live {
             Live::Sql(s) => s.close().await,
             Live::Redis(r) => r.close().await,
             Live::Mongo(m) => m.close().await,
+            Live::ClickHouse(c) => c.close().await,
         }
     }
 
@@ -66,6 +72,7 @@ impl Live {
             Live::Sql(s) => s.namespaces().await,
             Live::Redis(r) => Ok(r.databases().await?.into_iter().map(|d| d.index.to_string()).collect()),
             Live::Mongo(m) => Ok(m.databases().await?.into_iter().map(|d| d.name).collect()),
+            Live::ClickHouse(c) => c.databases().await,
         }
     }
 }
@@ -84,6 +91,7 @@ impl AppState {
             Some(Live::Sql(s)) => Ok(s.clone()),
             Some(Live::Redis(_)) => Err(Error::msg("This is a Redis connection: SQL features don't apply to it")),
             Some(Live::Mongo(_)) => Err(Error::msg("This is a MongoDB connection: SQL features don't apply to it")),
+            Some(Live::ClickHouse(_)) => Err(Error::msg("This feature doesn't support ClickHouse yet")),
             None => Err(Error::msg("Not connected")),
         }
     }
@@ -183,6 +191,7 @@ async fn open_session(state: &AppState, cfg: &ConnectionConfig, secrets: &Secret
             // MongoDB: the URI's first host when there's one.
             let (remote_host, remote_port) = match cfg.kind {
                 config::DbKind::Mongo => mongo_db::tunnel_target(cfg)?,
+                config::DbKind::Clickhouse => clickhouse_db::target(cfg),
                 _ => (cfg.host.clone(), if cfg.port == 0 { cfg.kind.default_port() } else { cfg.port }),
             };
             let (t, seen) = tunnel::open(ssh, secrets, hosts.0.clone(), &remote_host, remote_port).await?;
@@ -198,6 +207,9 @@ async fn open_session(state: &AppState, cfg: &ConnectionConfig, secrets: &Secret
         }
         config::DbKind::Mongo => {
             Live::Mongo(Arc::new(MongoSession::open(cfg, secrets.password.as_deref(), tunnel).await?))
+        }
+        config::DbKind::Clickhouse => {
+            Live::ClickHouse(Arc::new(ClickHouseSession::open(cfg, secrets.password.as_deref(), tunnel).await?))
         }
         _ => Live::Sql(Arc::new(Session::open(cfg, secrets.password.as_deref(), tunnel).await?)),
     };
@@ -589,6 +601,8 @@ async fn cancel_query(state: State<'_, AppState>, id: String) -> Result<()> {
             m.cancel().await;
             Ok(())
         }
+        // Nothing runs on a ClickHouse session but the tree's short requests yet.
+        Live::ClickHouse(_) => Ok(()),
     }
 }
 
