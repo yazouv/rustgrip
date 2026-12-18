@@ -1,0 +1,64 @@
+# Servers for the live tests (see docs/development.md, "Tests against real servers").
+#   docker compose -f docker/test-servers/compose.yaml up -d --wait
+#   set -a && . docker/test-servers/test.env && set +a && cd src-tauri && cargo test
+#   docker compose -f docker/test-servers/compose.yaml down
+# Throwaway: no volumes, test passwords, ports on 127.0.0.1 only and away from the usual
+# ones, so a database already installed on the machine is left alone.
+name: rustgrip-test
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: rgpass
+    ports: ["127.0.0.1:55432:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: rgpass
+    ports: ["127.0.0.1:53306:3306"]
+    healthcheck:
+      # Over TCP: the entrypoint's first, temporary server doesn't listen on it.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prgpass"]
+      interval: 2s
+      retries: 60
+
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: rgpass
+    ports: ["127.0.0.1:53307:3306"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 60
+
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  mongo:
+    image: mongo:7
+    ports: ["127.0.0.1:57017:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 2s
+      retries: 30
+
+  # SQLite over SSH: sshd, sh and sqlite3, user rg / rgpass.
+  sqlite-ssh:
+    build: sqlite-ssh
+    ports: ["127.0.0.1:52222:22"]
+    healthcheck:
+      test: ["CMD", "sh", "-c", "nc -z 127.0.0.1 22"]
+      interval: 2s
+      retries: 30
