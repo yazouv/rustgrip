@@ -163,7 +163,9 @@ record view, copy as, Excel export, paste rows), data compare with a sync script
 templates, Auto / Manual transactions, light theme, Settings (accent, corners, density, size, fonts), French,
 Spanish, German and Italian.
 
-Next: ClickHouse.
+Next, by milestone: [0.5, ClickHouse](https://github.com/yazouv/rustgrip/milestone/3), then
+[0.6, moving MongoDB and Redis data](https://github.com/yazouv/rustgrip/milestone/4) (export / import, dump /
+restore). Smaller items are in [Backlog & polish](https://github.com/yazouv/rustgrip/milestone/5).
 
 ## Contributing
 

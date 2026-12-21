@@ -29,7 +29,7 @@ body:
     attributes:
       label: RustGrip version
       description: The version in the installer's name, or in the Windows / macOS app information.
-      placeholder: "0.2.0"
+      placeholder: "0.x.y"
     validations:
       required: true
   - type: dropdown
@@ -48,9 +48,12 @@ body:
       label: Database
       options:
         - SQLite
+        - SQLite over SSH
         - MySQL
         - MariaDB
         - PostgreSQL
+        - Redis / Valkey
+        - MongoDB
         - Other / not database-specific
     validations:
       required: true
