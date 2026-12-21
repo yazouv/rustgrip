@@ -492,7 +492,8 @@ function ConnectionNode({
       )}
       {open && status === "connected" && clickhouse && (
         <div className="children">
-          {[...namespaces]
+          {namespaces
+            .filter((ns) => !filter || ns.toLowerCase().includes(filter))
             .sort((a, b) => Number(CLICKHOUSE_SYSTEM.has(a)) - Number(CLICKHOUSE_SYSTEM.has(b)) || a.localeCompare(b))
             .map((ns) => (
               <div key={ns} className={`row ${CLICKHOUSE_SYSTEM.has(ns) ? "dim" : ""}`} title={ns}>

@@ -55,7 +55,7 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
     setTestResult(null);
   };
   const setKind = (kind: DbKind) => {
-    const portWasDefault = !cfg.port || cfg.port === clickhousePort(cfg.kind, cfg.sslMode);
+    const portWasDefault = !cfg.port || cfg.port === defaultPort(cfg.kind, cfg.sslMode);
     // Default users follow the kind; Redis and MongoDB have none (often optional). They and ClickHouse
     // have no "prefer" TLS (no negotiation: a port is either plain or TLS).
     const defaultUser = (k: DbKind) =>
@@ -64,7 +64,7 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
     const noPrefer = kind === "redis" || kind === "mongo" || kind === "clickhouse";
     set({
       kind,
-      port: portWasDefault ? clickhousePort(kind, cfg.sslMode) : cfg.port,
+      port: portWasDefault ? defaultPort(kind, cfg.sslMode) : cfg.port,
       user: userWasDefault ? defaultUser(kind) : cfg.user,
       ...(noPrefer && (cfg.sslMode ?? "prefer") === "prefer" ? { sslMode: "disable" as SslMode } : {}),
       ...(kind !== "mongo" ? { uri: null, authSource: null } : {}),
@@ -207,8 +207,8 @@ export function ConnectionDialog({ editing, preset, folders, onClose, onSaved }:
   const tls = (redis || mongo || clickhouse) && (cfg.sslMode ?? "prefer") === "prefer" ? "disable" : (cfg.sslMode ?? "prefer");
   // ClickHouse's HTTP and HTTPS ports differ: the default one follows TLS.
   const setTls = (sslMode: SslMode) => {
-    const fromDefault = clickhouse && cfg.port === clickhousePort("clickhouse", cfg.sslMode);
-    set({ sslMode, ...(fromDefault ? { port: clickhousePort("clickhouse", sslMode) } : {}) });
+    const fromDefault = clickhouse && cfg.port === defaultPort("clickhouse", cfg.sslMode);
+    set({ sslMode, ...(fromDefault ? { port: defaultPort("clickhouse", sslMode) } : {}) });
   };
   const local = (h: string) => ["", "localhost", "127.0.0.1", "::1", "[::1]"].includes(h.trim().toLowerCase());
   const uriHosts = /^\s*mongodb(?:\+srv)?:\/\/(?:[^@/?]*@)?([^/?]*)/i.exec(cfg.uri ?? "")?.[1] ?? "";
@@ -659,7 +659,7 @@ function SshAuthFields({ auth, onAuth, secret, onSecret, storedHint }: SshAuthPr
 }
 
 /** The default port of a kind; ClickHouse's depends on TLS (HTTP 8123, HTTPS 8443). */
-function clickhousePort(kind: DbKind, sslMode: SslMode | null | undefined) {
+function defaultPort(kind: DbKind, sslMode: SslMode | null | undefined) {
   const tls = sslMode === "require" || sslMode === "verify-ca" || sslMode === "verify-full";
   return kind === "clickhouse" && tls ? 8443 : DEFAULT_PORT[kind];
 }
