@@ -19,6 +19,7 @@ Built with **Tauri 2** (a Rust backend) and **React** + **Monaco**.
 | PostgreSQL | TLS (with your own CA and client certificates), SSH tunnel, Docker detection  |
 | Redis      | TLS (with your own CA and client certificates), SSH tunnel, Docker detection; Valkey too |
 | MongoDB    | host or `mongodb://` / `mongodb+srv://` string, TLS, SSH tunnel, Docker detection |
+| ClickHouse® | HTTP / HTTPS interface, TLS (with your own CA and client certificates), SSH tunnel, Docker detection; connection and databases so far |
 
 Passwords are kept in the system keychain, never in a file.
 
@@ -199,5 +200,10 @@ Database logos are shown only to say which database a connection uses, following
   fine "as long as it's true". They don't say whether a client may show the leaf to label its connections, and point
   to trademark@mongodb.com for uses they don't cover, so RustGrip uses the name only. RustGrip is not endorsed by or
   affiliated with MongoDB, Inc. MongoDB® is a registered trademark of MongoDB, Inc.
+- **ClickHouse**: a neutral icon (columns, not its bars and not in its yellow). ClickHouse, Inc.'s
+  [trademark policy](https://clickhouse.com/legal/trademark-policy) lets software "use the word mark, but not the logo,
+  to truthfully describe the relationship between your software and ours", and asks to discuss a license for any use of
+  the logo, so RustGrip uses the name only. RustGrip is not endorsed by or affiliated with ClickHouse, Inc. ClickHouse
+  is a registered trademark of ClickHouse, Inc. https://clickhouse.com/
 - **MySQL** and **Docker**: neutral icons. Oracle keeps the MySQL logo for companies with a written agreement, and
   Docker's whale needs Docker's permission. MySQL is a trademark of Oracle, Docker of Docker, Inc.

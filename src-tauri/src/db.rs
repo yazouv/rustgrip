@@ -370,6 +370,8 @@ impl Session {
             DbKind::Redis => return Err(Error::msg("Redis connections don't open SQL sessions")),
             // MongoDB sessions live in mongo_db.rs.
             DbKind::Mongo => return Err(Error::msg("MongoDB connections don't open SQL sessions")),
+            // ClickHouse sessions live in clickhouse_db.rs (its HTTP interface, not sqlx).
+            DbKind::Clickhouse => return Err(Error::msg("ClickHouse connections don't open sqlx sessions")),
         };
 
         let mut session = Session {
@@ -384,7 +386,7 @@ impl Session {
         let version_sql = match cfg.kind {
             DbKind::Sqlite => "SELECT 'SQLite ' || sqlite_version()",
             DbKind::Mysql | DbKind::Mariadb => "SELECT CONCAT(@@version_comment, ' ', VERSION())",
-            DbKind::Postgres | DbKind::Redis | DbKind::Mongo => "SELECT version()",
+            DbKind::Postgres | DbKind::Redis | DbKind::Mongo | DbKind::Clickhouse => "SELECT version()",
         };
         session.version =
             session.meta_strings(version_sql, &[]).await?.into_iter().flatten().flatten().next().unwrap_or_default();

@@ -198,6 +198,19 @@ const BACKEND: [RegExp, string][] = [
   [/^Line (\d+), column (\d+): ([\s\S]*)$/, "Line $1, column $2: $3"],
   [/^(\S+)\(\) isn't supported \(the console isn't a JavaScript shell\)$/, "$1() isn't supported (the console isn't a JavaScript shell)"],
   [/^(\S+)\(\) isn't supported in the console$/, "$1() isn't supported in the console"],
+  // ClickHouse
+  [/^Can't reach the ClickHouse server at (\S+): ([\s\S]*)$/, "Can't reach the ClickHouse server at $1: $2"],
+  [/^Timed out connecting to the ClickHouse server at (\S+)$/, "Timed out connecting to the ClickHouse server at $1"],
+  [
+    /^(\S+) doesn't answer in TLS: turn TLS off, or use ClickHouse's HTTPS port \(8443 by default\)$/,
+    "$1 doesn't answer in TLS: turn TLS off, or use ClickHouse's HTTPS port (8443 by default)",
+  ],
+  [
+    /^(\S+) closed the connection: if it's ClickHouse's HTTPS port \(8443 by default\), turn TLS on$/,
+    "$1 closed the connection: if it's ClickHouse's HTTPS port (8443 by default), turn TLS on",
+  ],
+  [/^Unexpected answer from ClickHouse: ([\s\S]*)$/, "Unexpected answer from ClickHouse: $1"],
+  [/^ClickHouse answered HTTP ([\s\S]*)$/, "ClickHouse answered HTTP $1"],
   // SQLite over SSH
   [
     /^SQLite over SSH: the sqlite3 process on the server ended \(([\s\S]*)\)\. The session will be reopened[\s\S]*$/,

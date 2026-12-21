@@ -4577,6 +4577,7 @@ dependencies = [
  "libsqlite3-sys",
  "mongodb",
  "redis",
+ "reqwest",
  "russh",
  "rust_decimal",
  "rustls",

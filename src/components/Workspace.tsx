@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowRightToLine, Copy, Diff, FileJson, Gauge, GitCompareArrows, History, KeySquare, ListTree, Network, LoaderCircle, Play, Plug, Plus, Square, SquareTerminal, Star, StarPlus, Table, TableProperties, Unplug, X, XCircle, ListVideo, Workflow, WandSparkles } from "lucide-react";
 import { isSql, type ConnectionConfig, type StatementResult } from "../api";
+import { consoleConnId } from "../consoleConn";
 import type { ConnState, ConsoleTab, RunState } from "../App";
 import { schema } from "../schema";
 import { SqlEditor, type SqlEditorHandle } from "./SqlEditor";
@@ -112,20 +113,20 @@ export function Workspace(p: Props) {
       p.onRun(tab.id, e.sql);
     } else {
       const id = p.onOpenConsole(e.connId, e.namespace, e.sql);
-      // Let the new tab register before running in it.
-      setTimeout(() => p.onRun(id, e.sql), 50);
+      // Let the new tab register before running in it (none opens for a connection without a console).
+      if (id) setTimeout(() => p.onRun(id, e.sql), 50);
     }
   };
 
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   useEffect(() => commands.on("favorites:open", () => setFavoritesOpen(true)), []);
   // A favorite opens on the connection it was saved from, or else the current one.
-  const favoriteConn = (f: Favorite) => (p.connections.some((c) => c.id === f.connId) ? f.connId : (tab?.connId ?? p.connections[0]?.id ?? null));
+  const favoriteConn = (f: Favorite) => (p.connections.some((c) => c.id === f.connId) ? f.connId : consoleConnId(p.connections, tab?.connId));
   const openFavorite = (f: Favorite) => p.onOpenConsole(favoriteConn(f), null, f.sql);
   const runFavorite = (f: Favorite) => {
     const id = openFavorite(f);
-    // Let the new tab register before running in it.
-    setTimeout(() => p.onRun(id, f.sql), 50);
+    // Let the new tab register before running in it (none opens for a connection without a console).
+    if (id) setTimeout(() => p.onRun(id, f.sql), 50);
   };
   const saveFavorite = async () => {
     if (!isConsole) return;

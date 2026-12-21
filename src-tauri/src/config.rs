@@ -23,6 +23,9 @@ pub enum DbKind {
     /// Not SQL either: mongo_db.rs. `database` is the default database, `uri` an optional
     /// mongodb:// or mongodb+srv:// URI used instead of host and port.
     Mongo,
+    /// SQL, over ClickHouse's HTTP interface: clickhouse_db.rs. `database` is the default database;
+    /// the port is the HTTP one (8123), or the HTTPS one (8443) with TLS on.
+    Clickhouse,
 }
 
 impl DbKind {
@@ -33,6 +36,7 @@ impl DbKind {
             DbKind::Postgres => 5432,
             DbKind::Redis => 6379,
             DbKind::Mongo => 27017,
+            DbKind::Clickhouse => 8123,
         }
     }
 }

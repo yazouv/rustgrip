@@ -4,11 +4,12 @@ import { translateBackend } from "./i18n";
 import type { ExplainOutput } from "./plan";
 import type { BoundStatement } from "./sqlParams";
 
-export type DbKind = "sqlite" | "mysql" | "mariadb" | "postgres" | "redis" | "mongo";
+export type DbKind = "sqlite" | "mysql" | "mariadb" | "postgres" | "redis" | "mongo" | "clickhouse";
 
 /** SQL databases get the schema tree, SQL consoles, table tabs, dumps...; Redis its key browser
- *  and command console (see redis.ts), MongoDB its collections and console (see mongo.ts). */
-export const isSql = (kind: DbKind | null | undefined) => kind !== "redis" && kind !== "mongo";
+ *  and command console (see redis.ts), MongoDB its collections and console (see mongo.ts).
+ *  ClickHouse speaks SQL but has none of these yet: its connections list their databases. */
+export const isSql = (kind: DbKind | null | undefined) => kind !== "redis" && kind !== "mongo" && kind !== "clickhouse";
 
 /** "agent": the keys of the user's SSH agent (OpenSSH agent / Pageant, SSH_AUTH_SOCK). */
 export type SshAuth = { type: "password" } | { type: "key"; path: string } | { type: "agent" };
@@ -401,6 +402,7 @@ export const KIND_LABEL: Record<DbKind, string> = {
   postgres: "PostgreSQL",
   redis: "Redis",
   mongo: "MongoDB",
+  clickhouse: "ClickHouse",
 };
 
 export const DEFAULT_PORT: Record<DbKind, number> = {
@@ -410,6 +412,8 @@ export const DEFAULT_PORT: Record<DbKind, number> = {
   postgres: 5432,
   redis: 6379,
   mongo: 27017,
+  // The HTTP port; HTTPS is 8443 (the connection dialog switches with TLS).
+  clickhouse: 8123,
 };
 
 export function quoteIdent(kind: DbKind, name: string): string {

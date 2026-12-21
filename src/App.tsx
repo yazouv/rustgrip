@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, isSql, quoteIdent, type ConnectInfo, type ConnectionConfig, type ScriptResult, type StatementResult } from "./api";
+import { consoleConnId } from "./consoleConn";
 import type { ExplainOutput } from "./plan";
 import { schema } from "./schema";
 import { Sidebar } from "./components/Sidebar";
@@ -166,6 +167,11 @@ export default function App() {
   const openConsole = useCallback(
     (connId: string | null, namespace: string | null = null, sql = "") => {
       const c = connections.find((x) => x.id === connId);
+      if (c?.kind === "clickhouse") {
+        toast.info(t("ClickHouse connections list their databases; the SQL console comes in a later version."));
+        if (connId && conn[connId]?.status !== "connected") connect(connId);
+        return "";
+      }
       // A Redis connection gets a Redis console; its namespace is the database index.
       // A MongoDB connection a MongoDB console; its namespace is the database ("test" by default).
       const redis = c?.kind === "redis";
@@ -757,7 +763,8 @@ export default function App() {
       if (mod && e.key.toLowerCase() === "t") {
         e.preventDefault();
         const cur = tabsRef.current.find((t) => t.id === active);
-        openConsole(cur?.connId ?? connections[0]?.id ?? null, cur?.namespace ?? null);
+        const connId = consoleConnId(connections, cur?.connId);
+        openConsole(connId, connId === cur?.connId ? (cur?.namespace ?? null) : null);
       } else if (mod && e.key.toLowerCase() === "w" && active) {
         e.preventDefault();
         closeConsole(active);
@@ -811,7 +818,7 @@ export default function App() {
         onClose={closeConsole}
         onCloseMany={closeTabs}
         onDuplicate={duplicateTab}
-        onNewConsole={() => openConsole(connections[0]?.id ?? null)}
+        onNewConsole={() => openConsole(consoleConnId(connections))}
         onUpdate={updateTab}
         onRun={run}
         onExplain={explain}

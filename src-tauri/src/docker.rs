@@ -36,6 +36,9 @@ fn guess_kind(image: &str) -> Option<DbKind> {
         Some(DbKind::Mysql)
     } else if image.starts_with("postgres") || image.starts_with("postgis") || image.starts_with("timescale") {
         Some(DbKind::Postgres)
+    } else if image.starts_with("clickhouse") {
+        // clickhouse/clickhouse-server, clickhouse (the Docker official image), bitnami/clickhouse.
+        Some(DbKind::Clickhouse)
     } else if image.starts_with("redis") || image.starts_with("valkey") {
         // redis, redis/redis-stack(-server), bitnami/redis, valkey/valkey: they speak the same protocol.
         Some(DbKind::Redis)
@@ -99,6 +102,12 @@ pub async fn discover() -> Result<Vec<DockerCandidate>> {
                     ),
                 },
             },
+            // The official image's CLICKHOUSE_*; Bitnami's CLICKHOUSE_ADMIN_*.
+            DbKind::Clickhouse => (
+                var(&["CLICKHOUSE_USER", "CLICKHOUSE_ADMIN_USER"]).unwrap_or_else(|| "default".into()),
+                var(&["CLICKHOUSE_PASSWORD", "CLICKHOUSE_ADMIN_PASSWORD"]),
+                var(&["CLICKHOUSE_DB"]),
+            ),
             _ => match var(&["MYSQL_USER", "MARIADB_USER"]) {
                 Some(user) => {
                     (user, var(&["MYSQL_PASSWORD", "MARIADB_PASSWORD"]), var(&["MYSQL_DATABASE", "MARIADB_DATABASE"]))
@@ -142,6 +151,9 @@ mod tests {
         assert_eq!(guess_kind("mongodb/mongodb-community-server:7.0-ubi8"), Some(DbKind::Mongo));
         assert_eq!(guess_kind("bitnami/mongodb"), Some(DbKind::Mongo));
         assert_eq!(guess_kind("percona/percona-server-mongodb:7.0"), Some(DbKind::Mongo));
+        assert_eq!(guess_kind("clickhouse/clickhouse-server:25.8"), Some(DbKind::Clickhouse));
+        assert_eq!(guess_kind("clickhouse:latest"), Some(DbKind::Clickhouse));
+        assert_eq!(guess_kind("bitnami/clickhouse"), Some(DbKind::Clickhouse));
         assert_eq!(guess_kind("nginx"), None);
     }
 }
