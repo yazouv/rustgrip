@@ -4,6 +4,7 @@
 //! formats (JSON), and a TLS client set up like for Redis and MongoDB (tls.rs).
 
 use std::error::Error as _;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -52,6 +53,11 @@ pub fn target(cfg: &ConnectionConfig) -> (String, u16) {
     (host.to_owned(), port)
 }
 
+/// A host name, not an IP address (IPv6 with or without its brackets).
+fn is_name(host: &str) -> bool {
+    host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().is_err()
+}
+
 fn url(tls: bool, host: &str, port: u16) -> String {
     let scheme = if tls { "https" } else { "http" };
     if host.contains(':') && !host.starts_with('[') {
@@ -70,16 +76,21 @@ impl ClickHouseSession {
             Some(c) => (*c).clone(),
             None => plain_tls_config()?,
         };
-        let client = Client::builder()
-            .tls_backend_preconfigured(tls_config)
-            .connect_timeout(CONNECT_TIMEOUT)
-            .no_proxy()
-            .build()
-            .map_err(|e| Error::msg(describe(&e)))?;
+        let mut builder =
+            Client::builder().tls_backend_preconfigured(tls_config).connect_timeout(CONNECT_TIMEOUT).no_proxy();
         let url = match &tunnel {
+            // A host name stays in the URL, resolved to the tunnel: it's sent as SNI and in the
+            // Host header, which a proxy routing by name needs. An IP is never sent as SNI, so
+            // the URL goes to the tunnel directly (FixedName still checks the certificate
+            // against the host of the settings).
+            Some(t) if is_name(&host) => {
+                builder = builder.resolve(&host, SocketAddr::from((Ipv4Addr::LOCALHOST, t.local_port)));
+                url(tls, &host, t.local_port)
+            }
             Some(t) => url(tls, "127.0.0.1", t.local_port),
             None => url(tls, &host, port),
         };
+        let client = builder.build().map_err(|e| Error::msg(describe(&e)))?;
         let user = cfg.user.trim();
         let mut session = ClickHouseSession {
             client,
@@ -206,7 +217,7 @@ fn unreachable(e: Error, at: &str, tls: bool) -> Error {
             "{at} closed the connection: if it's ClickHouse's HTTPS port (8443 by default), turn TLS on"
         ));
     }
-    if lower.contains("certificate") || lower.contains("handshake") || lower.contains("alert") {
+    if lower.contains("certificate") || lower.contains("handshake") || lower.contains("fatal alert") {
         return tls_failure(&detail);
     }
     if lower.contains("timed out") || lower.contains("timeout") {
@@ -267,6 +278,15 @@ mod tests {
     }
 
     #[test]
+    fn only_host_names_are_kept_through_a_tunnel() {
+        assert!(is_name("db.example.com"));
+        assert!(is_name("localhost"));
+        assert!(!is_name("10.0.0.5"));
+        assert!(!is_name("::1"));
+        assert!(!is_name("[::1]"));
+    }
+
+    #[test]
     fn urls_and_default_ports() {
         assert_eq!(url(false, "db.example.com", 8123), "http://db.example.com:8123/");
         assert_eq!(url(true, "::1", 8443), "https://[::1]:8443/");
@@ -300,6 +320,16 @@ mod tests {
             unreachable(e("error sending request: connection closed before message completed"), at, false)
                 .to_string()
                 .contains("turn TLS on")
+        );
+        // An alert the server sends during the handshake, as rustls writes it; not the word alone.
+        assert_eq!(
+            unreachable(e("error sending request: received fatal alert: UnknownCA"), at, true).to_string(),
+            "The server rejected the client certificate (UnknownCA)"
+        );
+        assert!(
+            unreachable(e("error sending request: alerting service down"), at, false)
+                .to_string()
+                .starts_with("Can't reach")
         );
         assert_eq!(
             unreachable(e("error sending request: tcp connect error: refused"), at, false).to_string(),
