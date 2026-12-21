@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { ArrowUpCircle, Check, ClipboardCopy, ClipboardPaste, Columns4, Diff, Eye, Gauge, GitCommitVertical, GitCompareArrows, History, KeySquare, ListTree, Plug, Plus, Search, Settings, ShieldAlert, SquareTerminal, Star, StarPlus, SunMoon, Table, TableProperties, TextCursorInput, TextSelect, Undo2, WandSparkles, Workflow, XCircle } from "lucide-react";
 import { Flag } from "./Flag";
 import { isSql, type ConnectionConfig, type TableInfo } from "../api";
+import { consoleConnId } from "../consoleConn";
 import type { ConnState, ConsoleTab } from "../App";
 import { schema } from "../schema";
 import { KindIcon } from "./KindIcon";
@@ -130,7 +131,7 @@ export function CommandPalette(p: Props) {
       // On the connection it was saved from, or else the first connected one.
       const connId = p.connections.some((c) => c.id === f.connId)
         ? f.connId
-        : (p.connections.find((c) => p.conn[c.id]?.status === "connected") ?? p.connections[0])?.id ?? null;
+        : consoleConnId(p.connections, null, (id) => p.conn[id]?.status === "connected");
       out.push({
         key: `f:${f.id}`,
         icon: <Star size={14} className="fav-star" />,
@@ -161,7 +162,7 @@ export function CommandPalette(p: Props) {
         });
     }
     const actions: [string, ReactNode, () => void, string?][] = [
-      [t("New console"), <SquareTerminal size={14} />, () => p.onOpenConsole(p.connections[0]?.id ?? null), "Ctrl+T"],
+      [t("New console"), <SquareTerminal size={14} />, () => p.onOpenConsole(consoleConnId(p.connections)), "Ctrl+T"],
       [t("New connection"), <Plus size={14} />, p.onNewConnection, "Ctrl+Shift+N"],
       [t("Query history"), <History size={14} />, p.onHistory, "Ctrl+Shift+H"],
       [t("Favorite queries"), <Star size={14} />, () => commands.emit("favorites:open")],
