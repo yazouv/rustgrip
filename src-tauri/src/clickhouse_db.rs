@@ -53,9 +53,26 @@ pub fn target(cfg: &ConnectionConfig) -> (String, u16) {
     (host.to_owned(), port)
 }
 
+/// The host without the brackets of an IPv6 address (`[::1]` → `::1`).
+fn bare(host: &str) -> &str {
+    host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host)
+}
+
 /// A host name, not an IP address (IPv6 with or without its brackets).
 fn is_name(host: &str) -> bool {
-    host.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().is_err()
+    bare(host).parse::<IpAddr>().is_err()
+}
+
+/// The URL to the tunnel's local port, and the name to resolve to the tunnel when it keeps the
+/// host's: as the URL parser wrote it (lowercase, punycode), the name reqwest looks up.
+fn tunnel_url(tls: bool, host: &str, local_port: u16) -> Result<(String, Option<String>)> {
+    if !is_name(host) {
+        return Ok((url(tls, "127.0.0.1", local_port), None));
+    }
+    let u = url(tls, host, local_port);
+    let parsed = reqwest::Url::parse(&u).map_err(|e| Error::msg(format!("\"{host}\" isn't a valid host name: {e}")))?;
+    let name = parsed.host_str().map(str::to_owned);
+    Ok((parsed.to_string(), name))
 }
 
 fn url(tls: bool, host: &str, port: u16) -> String {
@@ -72,7 +89,12 @@ impl ClickHouseSession {
         let (host, port) = target(cfg);
         let tls = tls_on(cfg);
         // The certificate is checked against the host of the settings, even through a tunnel.
-        let tls_config = match client_config_for(cfg, Some(server_name(&host)?))? {
+        // Without TLS there's no certificate, so no name to check it against.
+        let tls_config = match tls {
+            true => client_config_for(cfg, Some(server_name(bare(&host))?))?,
+            false => None,
+        };
+        let tls_config = match tls_config {
             Some(c) => (*c).clone(),
             None => plain_tls_config()?,
         };
@@ -83,11 +105,13 @@ impl ClickHouseSession {
             // Host header, which a proxy routing by name needs. An IP is never sent as SNI, so
             // the URL goes to the tunnel directly (FixedName still checks the certificate
             // against the host of the settings).
-            Some(t) if is_name(&host) => {
-                builder = builder.resolve(&host, SocketAddr::from((Ipv4Addr::LOCALHOST, t.local_port)));
-                url(tls, &host, t.local_port)
+            Some(t) => {
+                let (url, name) = tunnel_url(tls, &host, t.local_port)?;
+                if let Some(name) = name {
+                    builder = builder.resolve(&name, SocketAddr::from((Ipv4Addr::LOCALHOST, t.local_port)));
+                }
+                url
             }
-            Some(t) => url(tls, "127.0.0.1", t.local_port),
             None => url(tls, &host, port),
         };
         let client = builder.build().map_err(|e| Error::msg(describe(&e)))?;
@@ -284,6 +308,31 @@ mod tests {
         assert!(!is_name("10.0.0.5"));
         assert!(!is_name("::1"));
         assert!(!is_name("[::1]"));
+        assert_eq!(bare("[::1]"), "::1");
+        assert_eq!(bare("db.example.com"), "db.example.com");
+        // Resolved under the name the URL parser writes, the one reqwest looks up.
+        assert_eq!(
+            tunnel_url(true, "DB.Example.com", 5000).unwrap(),
+            ("https://db.example.com:5000/".to_owned(), Some("db.example.com".to_owned()))
+        );
+        assert_eq!(
+            tunnel_url(false, "bücher.example", 5000).unwrap(),
+            ("http://xn--bcher-kva.example:5000/".to_owned(), Some("xn--bcher-kva.example".to_owned()))
+        );
+        assert_eq!(tunnel_url(false, "[::1]", 5000).unwrap(), ("http://127.0.0.1:5000/".to_owned(), None));
+    }
+
+    /// An IPv6 host in brackets connects, with and without TLS (no SNI is sent for an IP).
+    #[tokio::test]
+    async fn bracketed_ipv6_hosts_are_accepted() {
+        for mode in [SslMode::Disable, SslMode::Require] {
+            let mut c = cfg("");
+            c.host = "[::1]".into();
+            c.port = 1;
+            c.ssl_mode = mode;
+            let e = ClickHouseSession::open(&c, None, None).await.err().expect("nothing listens on port 1").to_string();
+            assert!(!e.contains("isn't a valid host name"), "{mode:?}: {e}");
+        }
     }
 
     #[test]
