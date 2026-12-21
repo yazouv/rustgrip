@@ -1,6 +1,7 @@
 #!/bin/sh
 # Throwaway certificates for the TLS live tests, into $1 (the compose file mounts .certs/ there).
-# Kept when they exist: delete the folder to make new ones.
+# Kept when they all exist: delete the folder to make new ones. They're made in a temporary
+# folder and moved in at the end, so a run that fails halfway leaves nothing that looks complete.
 #   ca.crt / ca.key            the CA of the servers and of the client certificate
 #   server.crt / server.key    for 127.0.0.1 and localhost; server.pem = both (MongoDB)
 #   client.crt / client.key    CN=postgres (the Postgres user it logs in as), PKCS#8
@@ -9,9 +10,15 @@
 #   rogue.crt / rogue.key      self-signed: another CA's certificate, refused by the servers
 set -eu
 out=$1
-[ -s "$out/client-enc.key" ] && { echo "certificates already in $out"; exit 0; }
+files="ca.crt ca.key server.crt server.key server.pem client.crt client.key client-rsa.key client-enc.key rogue.crt rogue.key"
+complete=1
+for f in $files; do [ -s "$out/$f" ] || complete=0; done
+[ $complete = 1 ] && { echo "certificates already in $out"; exit 0; }
 mkdir -p "$out"
-cd "$out"
+# Inside $out (a mounted folder): the final mv is then a rename on the same file system.
+tmp=$(mktemp -d "$out/.gen.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
 days=3650
 openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days $days -subj "/CN=RustGrip test CA" \
   -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
@@ -37,5 +44,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout rogue.key -out rogue.crt -days
   -addext "basicConstraints=critical,CA:TRUE"
 rm -f ca.srl
 # Readable by the servers' users and by the tests (they're throwaway).
-chmod 755 . && chmod 644 ./*
+chmod 644 ./*
+mv -f ./* "$out"/
+chmod 755 "$out"
 echo "certificates written to $out"
