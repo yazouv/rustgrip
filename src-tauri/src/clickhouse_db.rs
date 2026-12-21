@@ -114,7 +114,7 @@ impl ClickHouseSession {
             }
             None => url(tls, &host, port),
         };
-        let client = builder.build().map_err(|e| Error::msg(describe(&e)))?;
+        let client = builder.build().map_err(|e| Error::msg(describe(e)))?;
         let user = cfg.user.trim();
         let mut session = ClickHouseSession {
             client,
@@ -167,9 +167,9 @@ impl ClickHouseSession {
             .body(sql.to_owned())
             .send()
             .await
-            .map_err(|e| Error::msg(describe(&e)))?;
+            .map_err(|e| Error::msg(describe(e)))?;
         let status = res.status();
-        let text = res.text().await.map_err(|e| Error::msg(describe(&e)))?;
+        let text = res.text().await.map_err(|e| Error::msg(describe(e)))?;
         if status == StatusCode::OK { Ok(text) } else { Err(Error::msg(server_error(status, &text))) }
     }
 }
@@ -186,8 +186,10 @@ fn plain_tls_config() -> Result<rustls::ClientConfig> {
         .with_no_client_auth())
 }
 
-/// A request error with its causes ("error sending request" alone says little), without the URL.
-fn describe(e: &reqwest::Error) -> String {
+/// A request error with its causes ("error sending request" alone says little), without the URL:
+/// through a tunnel it's the local port, and the error is said in terms of the settings anyway.
+fn describe(e: reqwest::Error) -> String {
+    let e = e.without_url();
     let mut parts = vec![e.to_string()];
     let mut source = e.source();
     while let Some(s) = source {
