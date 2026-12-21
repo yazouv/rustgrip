@@ -441,6 +441,12 @@ async fn stop_reconnect_and_paging() {
     run(&s, "CREATE TEMP TABLE tmp (x)").await;
     s.cancel().await.unwrap();
     assert_eq!(run(&s, "SELECT * FROM tmp").await.error, None);
+    // Nor right after a result came back: the console is free by then.
+    for i in 0..30 {
+        run(&s, "SELECT 1").await;
+        s.cancel().await.unwrap();
+        assert_eq!(run(&s, "SELECT * FROM tmp").await.error, None, "Stop just after a query, try {i}");
+    }
 
     // The process (or its connection) dies while idle: reported once, then reopened.
     sh(&srv, &format!("pkill -KILL -f '{dir}/t.db'")).await;
