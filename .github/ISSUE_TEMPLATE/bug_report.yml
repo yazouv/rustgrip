@@ -29,7 +29,7 @@ body:
     attributes:
       label: RustGrip version
       description: The version in the installer's name, or in the Windows / macOS app information.
-      placeholder: "0.4.1"
+      placeholder: "0.x.y"
     validations:
       required: true
   - type: dropdown
