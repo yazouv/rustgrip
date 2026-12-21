@@ -23,6 +23,8 @@ connections.json
 id_rsa*
 id_ed25519*
 *.tauri-key
+# The live tests' throwaway certificates (docker/test-servers/certs/gen.sh).
+docker/test-servers/.certs/
 
 # Editors / OS
 .vscode/*
