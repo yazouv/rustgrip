@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.0](https://github.com/yazouv/rustgrip/compare/v0.4.2...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* **clickhouse:** ClickHouse connections (HTTP interface, TLS, SSH, Docker) ([817e35d](https://github.com/yazouv/rustgrip/commit/817e35df936295c7c90f43320bc66314f8922b09))
+* **clickhouse:** ClickHouse connections in the UI ([829387e](https://github.com/yazouv/rustgrip/commit/829387e64d393362a2925cd5016a6336eba9be6f)), closes [#65](https://github.com/yazouv/rustgrip/issues/65)
+* **clickhouse:** connect to ClickHouse over its HTTP interface (backend) ([29580d9](https://github.com/yazouv/rustgrip/commit/29580d9b23f95c7d84acd437ee0978844c871cb4)), closes [#65](https://github.com/yazouv/rustgrip/issues/65)
+
+
+### Bug Fixes
+
+* **clickhouse:** a host name is kept through an SSH tunnel, for SNI and Host ([9ce758a](https://github.com/yazouv/rustgrip/commit/9ce758a3097f0f39e7a86c153b12ae625bcc28d4))
+* **clickhouse:** IPv6 hosts in brackets connect, and the tunnel name is the URL's ([e1197cf](https://github.com/yazouv/rustgrip/commit/e1197cf335846817b271bae1edb160d22fb79fac))
+* **clickhouse:** request errors no longer show the URL ([3a61468](https://github.com/yazouv/rustgrip/commit/3a6146852b9672ac87663db7911e7923e38334aa))
+* **clickhouse:** review follow-ups of [#86](https://github.com/yazouv/rustgrip/issues/86) ([3f621b1](https://github.com/yazouv/rustgrip/commit/3f621b15f693ab7394a147f91c50cfb5dfb74678))
+* **sqlite-ssh:** Stop right after a query no longer ends the session ([2fee02f](https://github.com/yazouv/rustgrip/commit/2fee02f9bc5960ca3ccaacadc0e6dd1ee3d935a1))
+* **sqlite-ssh:** Stop right after a query no longer ends the session ([956a7f1](https://github.com/yazouv/rustgrip/commit/956a7f13d02e0d443191c0b7363c9f6c1b1177df))
+* **tls:** Postgres and MySQL connections checking the server against a CA file panicked ([99dcaae](https://github.com/yazouv/rustgrip/commit/99dcaaee961e6d76f9567895a1af4e4fc773f4fd))
+* **ui:** a new console skips the ClickHouse connections ([eb5ef80](https://github.com/yazouv/rustgrip/commit/eb5ef807ed84258e5a794eb957055000edfe9ee6))
+* **ui:** the tree filter applies to ClickHouse databases ([8be7e68](https://github.com/yazouv/rustgrip/commit/8be7e687602af55e702f60fedb2e7f5ec25602f9))
+
 ## [0.4.2](https://github.com/yazouv/rustgrip/compare/v0.4.1...v0.4.2) (2026-12-18)
 
 
