@@ -54,7 +54,7 @@ russh = { version = "0.66", default-features = false, features = [
     "kex-mlkem-nistp",
     "hash-sha1",
 ] }
-bollard = "0.21"
+bollard = "0.22"
 # Redis: the async client and its protocol only. TLS is set up here with rustls (the same ring
 # backend as sqlx's), so the connection's TLS modes, CA file and client certificate behave
 # as for the SQL databases.
