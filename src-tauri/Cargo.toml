@@ -66,7 +66,7 @@ webpki-roots = "1"
 # client of tls.rs (ring), given ready-made.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 # Binary Redis values cross the IPC boundary as base64.
-base64 = "0.22"
+base64 = "0.23"
 # MongoDB: the official driver. It needs a TLS backend at build time (rustls); its TLS stays
 # unused: connections with TLS go through mongo_bridge.rs (the same rustls / ring setup as Redis),
 # handed to the driver as a SOCKS5 proxy. dns-resolver reads mongodb+srv:// URIs.
