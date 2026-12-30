@@ -39,7 +39,7 @@ sqlx = { version = "0.9", default-features = false, features = [
 # russh's defaults minus aws-lc-rs (ring is the crypto backend here). Since 0.66 key decryption,
 # ECDSA keys, AES ciphers and DH / ECDH key exchange are opt-in: keep them all, servers and
 # keys in the wild need them.
-russh = { version = "0.66", default-features = false, features = [
+russh = { version = "0.67", default-features = false, features = [
     "ring",
     "flate2",
     "key-rsa",
